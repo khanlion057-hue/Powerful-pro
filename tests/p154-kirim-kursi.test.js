@@ -84,7 +84,54 @@ async function excel() {
   });
 }
 
+// v25.9 (60): server rejimi — ilova serverga shu kirim kursini, aniq so'mni, kirim kursidagi kassa to'lovini va izohni yuboradi
+async function remote() {
+  const { browser, page, errors } = await openPage('index.html', { width: 390, height: 844, mobile: true, admin: true });
+  try {
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((x) => setTimeout(x, ms));
+      CUR.usdUzs = 12800; S.settings.usdUzs = 12800;
+      const pid = S.products[0].id, calls = [], cash = [];
+      fwLedgerRemote = () => true;
+      fwLedgerCall = async (fn, body) => { calls.push(JSON.parse(JSON.stringify(body))); return {}; };
+      fwCashOps = async (kind, ops) => { cash.push(JSON.parse(JSON.stringify(ops))); ops.forEach((o) => { const b = S.cashboxes.find((k) => k.id === o.boxId); if (b) b.bal -= o.amount; }); return {}; };
+      fwAccMark = async () => {};
+      const box = S.cashboxes.find((k) => k.cur !== 'USD' && (k.type === 'cash' || k.type === 'qobiljon')) || S.cashboxes.find((k) => k.cur !== 'USD');
+      if (!box) return { noBox: S.cashboxes.map((k) => [k.type, k.cur]) };
+      box.bal = 10000000; if (!['usd', 'qobiljon', 'cash'].includes(box.type)) box.type = 'cash';
+      S.suppliers.push({ id: 78, name: 'Somli taminotchi', debt: 0, debtCur: 'UZS', debtUzs: 0 });
+      S.kirimFormOpen = true; S.importCur = 'UZS'; S.importItems = [{ id: 1, pid, qty: 2, price: 130000 }]; S.kirimStatus = 'active'; S.kirimSuppId = 78;
+      go('kirim'); await wait(200);
+      const inp = document.getElementById('k-usduzs'); inp.value = '13000'; kursUpdate(); await wait(50);
+      document.getElementById('k-suppq').value = 'Somli taminotchi'; document.getElementById('k-given').value = String(100000 / 13000);
+      const sel = document.getElementById('k-source-box'); sel.value = String(box.id); kirimCalc();
+      const note = document.getElementById('k-note'); note.value = 'Hisob-faktura 125'; note.dispatchEvent(new Event('input'));
+      await kirimSave(); await wait(300);
+      const k = calls.find((c) => c.kind === 'batches_create');
+      // 25% dan ko'p farq — rad
+      const toasts = []; const ot = window.toast; window.toast = (m, t) => { toasts.push([String(m), t]); };
+      S.kirimFormOpen = true; S.importItems = [{ id: 2, pid, qty: 1, price: 100000 }]; S.kirimSuppId = 78; go('kirim'); await wait(200);
+      document.getElementById('k-usduzs').value = '17000'; kursUpdate(); const n0 = calls.length; await kirimSave(); await wait(100);
+      window.toast = ot;
+      return { sup: k && k.payload.supplier, note: k && k.payload.note, cash, rate: k && k.payload.batches[0].meta.rateUsdUzs,
+        far: calls.length - n0, farToast: toasts.filter((x) => x[1] === 'error').map((x) => x[0]).join(' | '), noteAfter: S.kirimNote };
+    });
+    assert.ok(!r.noBox, 'so\'m kassa yo\'q: ' + JSON.stringify(r.noBox));
+    assert.equal(r.rate, 13000);
+    assert.equal(r.sup.rateUsdUzs, 13000, 'serverga shu kirim kursi');
+    assert.equal(r.sup.goodsUzs, 260000, 'serverga aniq so\'m: 2 x 130 000');
+    assert.equal(r.sup.givenUzs, 100000, 'to\'langan so\'m — aynan 100 000 (kirim kursida)');
+    assert.deepEqual(r.cash.flat().map((o) => o.amount), [100000], 'so\'m kassadan aynan 100 000 chiqdi (bugungi kursda 98 462 emas)');
+    assert.equal(r.note, 'Hisob-faktura 125', 'izoh serverga');
+    assert.equal(r.noteAfter, null, 'keyingi kirimda izoh bo\'sh');
+    assert.equal(r.far, 0, 'bugungi kursdan 25% dan ko\'p farq — serverga yuborilmadi');
+    assert.match(r.farToast, /Kirim kursi notoʻgʻri: bugungi kursdan \(12 800\) 25% dan koʻp farq qilmasin — 9 600 … 16 000 soʻm/);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+}
+
 module.exports = { name: 'P154 — Har kirimning oʻz kursi (partiya va qarzda muzlaydi)', cases: [
   { name: 'qo\'lda kirim: sukut bugungi, qo\'lda o\'zgaradi; partiya va qarz shu kursda; umumiy kurs o\'zgarsa — o\'zgarmaydi; eslab qolinmaydi; noto\'g\'ri — rad', run: manual },
   { name: 'Excel kirimi: oynada kurs (sukut bugungi), partiya shu kursda; noto\'g\'ri — rad', run: excel },
+  { name: 'server rejimi: kurs, aniq so\'m, kirim kursidagi kassa to\'lovi va izoh serverga; 25% dan ko\'p farq — rad', run: remote },
 ] };

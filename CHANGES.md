@@ -1,3 +1,13 @@
+# POWERFUL GROUP — v25.9: kirim — o'z kursi, avtomatik ustama, to'liq Telegram xabari (60-migratsiya) (2026-11-28)
+- **Kirimda avtomatik ustama** (Sozlamalar → «Kirimda avtomatik ustama», sukut 25% / 15%): faqat yangi mahsulotlarga (Excel va qo'lda); mavjudlari o'zgarmaydi. P153.
+- **Har kirimning o'z dollar kursi:** kirim formasida va Excel oynasida «Shu kirim kursi» (sukut — bugungi, eslab qolinmaydi); partiya va qarzda muzlaydi;
+  so'm kassadan to'lov ham shu kursda (13 000 kursdagi 20 $ = aynan 260 000 so'm). Bugungi kursdan 25% dan ko'p farq — rad. P154.
+- **60-migratsiya (yangi, QO'LLANMAGAN):** server so'mli ta'minotchi qarzini bugungi kurs bilan o'girardi (260 000 → 256 000) — endi aynan kirimdagi so'm;
+  kirim kursidan past to'liq to'lov endi rad etilmaydi. P155 (PGlite: xato 60 siz qayta ko'rsatilgan).
+- **Kirim xabari Telegramda:** ta'minotchi, kurs, har mahsulot soni va summasi, JAMI, to'landi, qarzga, ta'minotchi qarzi (bazadan), izoh; yo'ldagi tovar —
+  «Tovar yetib keldi». Faqat egasi guruhi va o'sha filial guruhiga; «Kirim narxini filial guruhiga ham» o'chirilsa — filialga faqat «mahsulot — soni». P156, P111 (yangi qoida).
+- **Kirim izohi** (qo'lda va Excel) — Telegram xabarida. **Tuzatildi:** «Tovar kirimi» xabarlarini o'chirish sozlamasi serverda saqlanmasdi.
+
 # POWERFUL GROUP — v25.9: barcha Telegram ishlari bitta botda (59-migratsiya) (2026-11-28)
 - **59-migratsiya (yangi, QO'LLANMAGAN):** `tg_inbox` — asosiy bot webhook orqali qabul qilgan «/start kod» va guruh/kanal holati (48 soat; oddiy shaxsiy
   matn saqlanmaydi; brauzer ko'rmaydi). Tekshiruv — `supabase-migration-59-verify.sql`. P145.

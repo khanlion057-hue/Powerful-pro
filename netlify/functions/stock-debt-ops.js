@@ -73,7 +73,9 @@ function validate(b) {
         if (typeof s !== 'object' || !(s.id == null || (Number.isSafeInteger(s.id) && s.id > 0))) return "Ta'minotchi noto'g'ri";
         if (s.goodsUsd != null && !isNum(s.goodsUsd, 0, 1e12)) return "Tovar qiymati noto'g'ri";
         if (s.givenUsd != null && !isNum(s.givenUsd, 0, 1e12)) return "To'langan summa noto'g'ri";
+        if (s.rateUsdUzs != null && !isNum(s.rateUsdUzs, 1000, 1e6)) return "Kirim kursi noto'g'ri";   // v25.9 (60)
       }
+      if (p.note != null && (typeof p.note !== 'string' || p.note.length > 300)) return "Izoh juda uzun (300 belgigacha)";
       for (const k of ['kirimRef', 'fkRef']) if (p[k] != null && !/^[A-Za-z0-9:_.-]{1,64}$/.test(String(p[k]))) return "Kirim havolasi noto'g'ri";
       return null;
     case 'batch_edit':
@@ -146,7 +148,12 @@ exports.handler = async (event) => {
     case 'batches_create':
       payload = { reason: p.reason, kirimRef: p.kirimRef != null ? String(p.kirimRef) : null, fkRef: p.fkRef != null ? String(p.fkRef) : null,
         batches: p.batches.map(x => ({ localId: String(x.localId), pid: x.pid, qty: x.qty, costUsd: x.costUsd, status: x.status === 'transit' ? 'transit' : 'active', meta: cleanMeta(x.meta) })),
-        supplier: p.supplier ? { id: p.supplier.id ?? null, consignment: !!p.supplier.consignment, goodsUsd: p.supplier.goodsUsd ?? 0, givenUsd: p.supplier.givenUsd ?? 0 } : null };
+        supplier: p.supplier ? { id: p.supplier.id ?? null, consignment: !!p.supplier.consignment, goodsUsd: p.supplier.goodsUsd ?? 0, givenUsd: p.supplier.givenUsd ?? 0,
+          // v25.9 (60): shu kirim kursi va aniq so'm (so'mli ta'minotchi qarzi) — server chegaralarni o'zi ham tekshiradi
+          ...(isNum(p.supplier.rateUsdUzs, 1000, 1e6) ? { rateUsdUzs: +p.supplier.rateUsdUzs } : {}),
+          ...(isNum(p.supplier.goodsUzs, 0, 1e13) ? { goodsUzs: +p.supplier.goodsUzs } : {}),
+          ...(isNum(p.supplier.givenUzs, 0, 1e13) ? { givenUzs: +p.supplier.givenUzs } : {}) } : null,
+        note: typeof p.note === 'string' && p.note.trim() ? p.note.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 300) : null };
       break;
     case 'batch_edit': payload = { edits: p.edits.map(e => ({ localId: String(e.localId), qty: e.qty, costUsd: e.costUsd })) }; break;
     case 'batch_delete': payload = { localIds: p.localIds.map(String) }; break;
@@ -212,12 +219,18 @@ exports.handler = async (event) => {
     // v25.6.10: yo'ldagi (transit) partiya — xabar yetib kelganda (batch_arrive), oldin emas
     const arrivedNow = body.kind === 'batches_create' ? payload.batches.filter((x) => x.status !== 'transit') : [];
     if (body.kind === 'batches_create' && arrivedNow.length && !(data && data.replay)) {
-      try { await require('./_lib/opsGuard').within(require('./_lib/tgEvents').notifyStockIn(admin, { filial, reason: body.payload.reason, batches: arrivedNow, staffName: auth.staff?.name || null }), 2500, null); } catch (_) {}
+      try { await require('./_lib/opsGuard').within(require('./_lib/tgEvents').notifyStockIn(admin, { filial, reason: body.payload.reason, batches: arrivedNow, staffName: auth.staff?.name || null,
+        supplier: payload.supplier, note: payload.note }), 2500, null); } catch (_) {}   // v25.9: ta'minotchi, kurs, narx, qarz, izoh
     }
     if (body.kind === 'batch_arrive' && !(data && data.replay)) {
       try { await require('./_lib/opsGuard').within((async () => {
-        const { data: rows } = await admin.from('batches').select('pid,qty').eq('filial', filial).in('local_id', payload.localIds);
-        if (rows && rows.length) await require('./_lib/tgEvents').notifyStockIn(admin, { filial, reason: 'kirim', batches: rows, staffName: auth.staff?.name || null });
+        // v25.9: yetib kelgan partiya — narx va ta'minotchi bilan (ustun yo'q eski sxemada — faqat soni, avvalgidek)
+        let { data: rows, error: e1 } = await admin.from('batches').select('pid,qty,cost_usd,goods_usd,supp_id,consignment,rate_usd_uzs').eq('filial', filial).in('local_id', payload.localIds);
+        if (e1) ({ data: rows } = await admin.from('batches').select('pid,qty').eq('filial', filial).in('local_id', payload.localIds));
+        const list = (rows || []).map((r) => ({ pid: r.pid, qty: r.qty, costUsd: r.cost_usd, meta: { goodsUsd: r.goods_usd, rateUsdUzs: r.rate_usd_uzs } }));
+        const sid = (rows || []).map((r) => r.supp_id).find((x) => x != null);
+        if (list.length) await require('./_lib/tgEvents').notifyStockIn(admin, { filial, reason: 'kirim', arrival: true, batches: list, staffName: auth.staff?.name || null,
+          supplier: sid != null ? { id: sid, consignment: !!(rows.find((r) => r.supp_id === sid) || {}).consignment, goodsUsd: null } : null });
       })(), 2500, null); } catch (_) {}
     }
     // v25.6.10: Bazadan filialga ko'chirish (filial buyurtmasini tasdiqlash) — ikkala guruhga «Tovar jo'natildi»

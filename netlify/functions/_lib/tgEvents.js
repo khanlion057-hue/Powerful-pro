@@ -310,15 +310,73 @@ function qtyLines(list, names) {
   const tbl = () => table([{ h: 'Mahsulot' }, { h: 'Soni', w: 9, r: true }], lines, [[`JAMI (${rows.length} xil)`, qty(total)]]);
   return { lines, kinds: rows.length, total, tbl };
 }
+// v25.9 (egasi talabi, 2-band): KIRIM XABARI — ta'minotchi, shu kirim kursi, har mahsulot narxi va summasi, to'langani,
+// qarzga yozilgani, ta'minotchining jami qarzi (bazadan, amaldan KEYIN) va izoh.
+// Kimga: faqat egasining asosiy guruhi va O'SHA filial guruhi. Boshqa filial va dillerlarga kirim hech qachon bormaydi
+// (tannarx va ta'minotchi qarzi — maxfiy). tgEvt.stockPriceBranch=false — filialga faqat «mahsulot — soni», narxli — faqat egasiga.
+const RATE_OK = (v) => Number.isFinite(+v) && +v >= 1000 && +v <= 1e6;
+function stockInText({ st, filial, reason, batches, supp, rate, staffName, note, goodsUsd, givenUsd, goodsUzs, givenUzs, consignment, bal, names, som, arrival }) {
+  const title = arrival ? 'Tovar yetib keldi' : reason === 'import' ? 'Excel kirim' : 'Tovar kirimi';
+  const bno = (batches.find((b) => b && b.meta && b.meta.bno) || {}).meta;
+  const by = {};
+  batches.forEach((b) => { const k = Number(b.pid), m = b.meta || {}, g = num(m.goodsUsd) > 0 ? num(m.goodsUsd) : num(b.costUsd);
+    const o = by[k] || (by[k] = { q: 0, usd: 0 }); o.q += num(b.qty); o.usd += num(b.qty) * g; });
+  const list = Object.entries(by).sort((a, z) => z[1].usd - a[1].usd);
+  const money = (usdV) => (som ? sp(Math.round(usdV * rate)) : m2(usdV));
+  const rows = list.slice(0, 25).map(([pid, o]) => [names[pid] || ('#' + pid), qty(o.q), money(o.usd)]);
+  if (list.length > 25) rows.push(`... yana ${list.length - 25} xil`);
+  const qTot = list.reduce((a, [, o]) => a + o.q, 0), itemsUsd = list.reduce((a, [, o]) => a + o.usd, 0);
+  const gUsd = goodsUsd != null ? num(goodsUsd) : itemsUsd;
+  const tot = som ? (num(goodsUzs) > 0 ? sp(Math.round(num(goodsUzs))) : money(gUsd)) : m2(gUsd);
+  const foot = [[`JAMI (${list.length} xil)`, qty(qTot), tot]];
+  if (supp && !consignment && !arrival) {   // yetib kelganda — to'lov kirim paytida bo'lgan, takrorlanmaydi
+    const paidV = som ? (givenUzs != null ? Math.round(num(givenUzs)) : Math.round(num(givenUsd) * rate)) : num(givenUsd);
+    const totV = som ? (num(goodsUzs) > 0 ? Math.round(num(goodsUzs)) : Math.round(gUsd * rate)) : gUsd;
+    foot.push(['Toʻlandi', '', som ? sp(paidV) : m2(paidV)], ['QARZGA', '', som ? sp(Math.max(0, totV - paidV)) : m2(Math.max(0, totV - paidV))]);
+  }
+  const info = [];
+  if (supp && consignment) info.push(row('Konsignatsiya', 'qarz sotilganda'));
+  if (bal) info.push(row('Taʼminotchi qarzi', bal.cur === 'UZS' ? sp(Math.round(bal.uzs)) + " so'm" : '$' + m2(bal.usd)));
+  return [
+    `📥 <b>${title}</b>${bno && bno.bno ? ' · #' + esc(bno.bno) : ''} · <i>narx ${som ? "so'm" : '$'} da</i>`,
+    `🏢 ${esc(branchName(st, filial))}${staffName ? ' · ' + esc(staffName) : ''}`,
+    ...(supp ? [`🚚 Taʼminotchi: <b>${esc(supp)}</b>`] : []),
+    ...(rate ? [`💱 Kurs: 1 $ = ${sp(rate)} soʻm`] : []),
+    table(goodsCols.map((c) => (c.h === 'Summa' ? { ...c, w: som ? 11 : 10 } : c)), rows, foot),
+    ...(info.length ? [pre(info)] : []),
+    ...(note ? [`📝 ${esc(String(note).slice(0, 300))}`] : []),
+  ].join('\n');
+}
 async function notifyStockIn(admin, args) {
   try {
     const { st, main } = await loadSettings(admin);
     if (!evtOn(st, 'stock') || args.reason === 'opening') return;
-    const names = await productNames(main), q = qtyLines((args.batches || []).map((b) => ({ pid: b.pid, qty: b.qty })), names);
+    const batches = (args.batches || []).filter((b) => b && b.pid != null);
+    const names = await productNames(main), q = qtyLines(batches.map((b) => ({ pid: b.pid, qty: b.qty })), names);
     if (!q.kinds) return;
-    const title = args.reason === 'import' ? 'Excel kirim' : args.reason === 'dealer_return' ? 'Dillerdan qaytgan tovar' : 'Tovar kirimi';
-    const text = [`📥 <b>${title}</b> · ${esc(branchName(st, args.filial))}${args.staffName ? ' · ' + esc(args.staffName) : ''}`, q.tbl()].join('\n');
-    await send(st, 'stock', text, { filial: args.filial, admin });
+    const plain = () => [`📥 <b>${args.reason === 'import' ? 'Excel kirim' : args.reason === 'dealer_return' ? 'Dillerdan qaytgan tovar' : 'Tovar kirimi'}</b> · ${esc(branchName(st, args.filial))}${args.staffName ? ' · ' + esc(args.staffName) : ''}`, q.tbl()].join('\n');
+    // dillerdan qaytgan tovar — narxsiz (avvalgidek)
+    if (args.reason === 'dealer_return') return void await send(st, 'stock', plain(), { filial: args.filial, admin });
+    const sp0 = args.supplier || {}, suppId = sp0.id != null && /^\d{1,18}$/.test(String(sp0.id)) ? Number(sp0.id) : null;
+    const rate0 = RATE_OK(sp0.rateUsdUzs) ? +sp0.rateUsdUzs : (batches.map((b) => b.meta && b.meta.rateUsdUzs).find(RATE_OK) || num(st.usdUzs));
+    const rate = RATE_OK(rate0) ? Math.round(+rate0 * 100) / 100 : 0;
+    let supp = null, bal = null;
+    if (suppId != null) {
+      try { const b = await loadBranch(admin, main, args.filial); const s = (b.suppliers || main.suppliers || []).find((x) => x && Number(x.id) === suppId); supp = (s && s.name) || ('#' + suppId); } catch (_) { supp = '#' + suppId; }
+      try {
+        const { data } = await admin.from('supplier_balances').select('debt,debt_uzs,currency').eq('filial', args.filial).eq('supplier_local_id', suppId).maybeSingle();
+        if (data) bal = { cur: data.currency === 'UZS' ? 'UZS' : 'USD', usd: num(data.debt), uzs: num(data.debt_uzs) };
+      } catch (_) {}
+    }
+    const som = rate > 0 && (num(sp0.goodsUzs) > 0 || batches.some((b) => b.meta && b.meta.cur === 'UZS'));
+    const priced = stockInText({ st, filial: args.filial, reason: args.reason, batches, supp, rate, staffName: args.staffName, note: args.note,
+      goodsUsd: sp0.goodsUsd, givenUsd: sp0.givenUsd || 0, goodsUzs: sp0.goodsUzs, givenUzs: sp0.givenUzs, consignment: !!sp0.consignment, bal, names, som, arrival: !!args.arrival });
+    const toBranch = !(st.tgEvt && st.tgEvt.stockPriceBranch === false);
+    if (toBranch) return void await send(st, 'stock', priced, { filial: args.filial, admin });
+    // narx — faqat egasiga; filialga — faqat «mahsulot — soni»
+    await send(st, 'stock', priced, { filial: args.filial, admin, own: false });
+    const own = chatsFor(st, 'stock', { filial: args.filial, onlyOwn: true });
+    if (own.length && !own.includes(String(st.tgChatId || ''))) await send(st, 'stock', plain(), { filial: args.filial, admin, onlyOwn: true });   // filial guruhi = asosiy guruh bo'lsa — takrorlanmaydi
   } catch (e) { console.warn('[tgEvents] stock', e && e.message); }
 }
 async function notifyTransfer(admin, args) {
@@ -337,4 +395,4 @@ async function notifyTransfer(admin, args) {
 }
 
 module.exports = { brandOf, notifyCreditSale, notifyCustomerPayment, notifyDealerOp, notifyDealerPayment, dueList, remindText, monthDealerReports, dueByBranch, mapChat,
-  creditSaleText, evtOn, chatsFor, send, loadSettings, notifyStockIn, notifyTransfer };
+  creditSaleText, evtOn, chatsFor, send, loadSettings, notifyStockIn, notifyTransfer, stockInText };

@@ -6363,7 +6363,10 @@ async function saveBatchEdit(bid) {
 // emas, kunga bog'liq — eslab qolinmaydi: saqlangach keyingi kirim yana bugungi kursdan boshlanadi. Kiritilgan kurs partiyada
 // (rates.usdUzs) va so'mdagi qarzda (costUzs) MUZLAYDI — keyin umumiy kurs o'zgarsa ham o'zgarmaydi.
 const KIRIM_RATE_MIN = 1000, KIRIM_RATE_MAX = 1e6;
-function kirimRateOk(v) { v = +v; return Number.isFinite(v) && v >= KIRIM_RATE_MIN && v <= KIRIM_RATE_MAX; }
+function kirimRateMsg() { const f = (n) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' '), t = +CUR.usdUzs || 0;
+  return t >= 100 ? `Kirim kursi notoʻgʻri: bugungi kursdan (${f(t)}) 25% dan koʻp farq qilmasin — ${f(t * 0.75)} … ${f(t * 1.25)} soʻm` : `Kirim kursi notoʻgʻri: 1$ = ${f(KIRIM_RATE_MIN)} … ${f(KIRIM_RATE_MAX)} soʻm boʻlsin`; }
+// v25.9 (60): bugungi kursdan 25% dan ko'p farq qilmasin (server ham shu chegarani qo'llaydi — aks holda bugungi kursni oladi)
+function kirimRateOk(v) { v = +v; const t = +CUR.usdUzs || 0; return Number.isFinite(v) && v >= KIRIM_RATE_MIN && v <= KIRIM_RATE_MAX && !(t >= 100 && Math.abs(v / t - 1) > 0.25); }
 function kirimRate() { return kirimRateOk(S.kirimLocalUzs) ? +S.kirimLocalUzs : CUR.usdUzs; }
 function pgKirim() {
   const el = document.getElementById('pg-kirim');
@@ -6489,6 +6492,12 @@ function pgKirim() {
           </div>
           <div id="k-supp-bal" class="k-supp-bal" hidden></div>
           <div style="font-size:11px;color:var(--text-muted)">Bo'sh qoldirilsa — to'liq naqd to'langan deb hisoblanadi. Farqi ta'minotchi qarziga yoziladi.</div>
+        </div>
+
+        <!-- v25.9: IZOH — kirim tarixida va Telegram xabarida ko'rinadi -->
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label" for="k-note">📝 Izoh (ixtiyoriy)</label>
+          <input class="form-control" id="k-note" maxlength="300" autocomplete="off" placeholder="masalan: hisob-faktura №125, 2 quti shikastlangan" value="${esc(S.kirimNote||'')}" oninput="S.kirimNote=this.value">
         </div>
 
         <!-- KASSA -->
@@ -6906,7 +6915,7 @@ function kirimCalc() {
       ${bankFeeUsd>0?`<span>Bank 0.6%: <strong style="color:var(--blue)">${CUR.fmtUsd(bankFeeUsd)}</strong></span>`:''}
       <span>Overhead: <strong>${CUR.fmtUsd(totalOverheadUsd)}</strong></span>
     </div>
-    <div id="k-calc-data" data-rows='${JSON.stringify(rows.map(r=>({pid:r.pid,qty:r.qty,costUsd:r.costUsd,prodUsd:r.prodUsd,overUsd:r.overheadPerThis})))}' data-bank="${bankFeeUsd}" data-grand="${grandUsd}" data-goods="${goodsTotalUsd}"></div>`;
+    <div id="k-calc-data" data-rows='${JSON.stringify(rows.map(r=>({pid:r.pid,qty:r.qty,costUsd:r.costUsd,prodUsd:r.prodUsd,prodOrig:r.prodOrig,overUsd:r.overheadPerThis})))}' data-bank="${bankFeeUsd}" data-grand="${grandUsd}" data-goods="${goodsTotalUsd}"></div>`;
   CUR.usdCny = _savedGlobalCny; // global kursni albatta qaytaramiz
 }
 
@@ -6916,7 +6925,7 @@ function kirimCalc() {
 let _kirimBusy = false;
 async function kirimSave() {
   { const el = document.getElementById('k-usduzs');   // v25.9: shu kirim kursi — 1 000 … 1 000 000 so'm
-    if (el && !kirimRateOk(el.value)) { toast(`Kirim kursi notoʻgʻri: 1$ = ${KIRIM_RATE_MIN.toLocaleString('en-US').replace(/,/g, ' ')} … ${KIRIM_RATE_MAX.toLocaleString('en-US').replace(/,/g, ' ')} soʻm boʻlsin`, 'error'); el.focus(); return; } }
+    if (el && !kirimRateOk(el.value)) { toast(kirimRateMsg(), 'error'); el.focus(); return; } }
   if (S.kirimDate && !fwBackdateCheck(S.kirimDate)) return;   // v25.6.9: eski sana — kelajak / yopilgan oy emas
   if (_kirimBusy) return;
   if (document.getElementById('k-source-box')?.value !== 'firma') {
@@ -6989,8 +6998,9 @@ async function _kirimSaveCore(firmaPay) {
   let given = isConsign ? 0 : ((givenRaw!==''&&givenRaw!=null) ? (parseFloat(givenRaw)||0) : goodsTotalUsd);
   if (firmaPay) given = firmaPay.given; // to'lov Bosh kassadan (serverda allaqachon yechildi)
   const prodBox = firmaPay ? null : S.cashboxes.find(k=>k.id===box1);
-  const toBoxCur = (usd) => prodBox.cur==='USD' ? usd : CUR.toUzs(usd);
-  const toUsdFromBox = (n) => prodBox.cur==='USD' ? n : CUR.toUsd(n);
+  // v25.9: so'm kassadan to'lov — SHU KIRIM kursida (bugungi umumiy kursda emas): 13 000 kursdagi 20 $ = aynan 260 000 so'm
+  const toBoxCur = (usd) => prodBox.cur==='USD' ? usd : Math.round(usd * kirimRate());
+  const toUsdFromBox = (n) => prodBox.cur==='USD' ? n : n / kirimRate();
   const availableUsd = prodBox ? toUsdFromBox(prodBox.bal||0) : 0;
   let capped = false;
   if (!firmaPay && !isConsign && given > availableUsd) {
@@ -7037,6 +7047,7 @@ async function _kirimSaveCore(firmaPay) {
   }
 
   const suppForBatch = suppId ? S.suppliers.find(s=>s.id===suppId) : null;
+  const kNote = String(document.getElementById('k-note')?.value ?? S.kirimNote ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 300);   // v25.9: izoh
 
   // v23.2 (F4b): partiyalar (ombor qoldig'i) va ta'minotchi qarzi — SERVERDA, bitta tranzaksiyada.
   // "To'langan" summa server tomonidan kassa/Bosh kassa jurnalidagi HAQIQIY to'lov bilan tekshiriladi.
@@ -7049,15 +7060,17 @@ async function _kirimSaveCore(firmaPay) {
       suppId, consignment: isConsign,
       rates:{usdUzs:kirimRate(), usdCny: cur==='CNY' ? (S.kirimLocalCny||CUR.usdCny) : CUR.usdCny},
       date:(S.kirimDate||td()), status, arrivedDate: status==='transit' ? null : (S.kirimDate||td()), performedBy: (CURRENT_USER?.name || 'Admin'),   // v25.6.9: eski sana
-      kirimRef, fkRef: (firmaPay && firmaPay.fkRef) || null, items: rows.map(x=>({pid:x.pid,qty:x.qty}))
+      kirimRef, fkRef: (firmaPay && firmaPay.fkRef) || null, items: rows.map(x=>({pid:x.pid,qty:x.qty})), ...(kNote ? { note: kNote } : {})
     }));
     let r;
     try {
       r = await fwLedgerCall('stock-debt-ops', { kind:'batches_create', payload:{
-        reason:'kirim', kirimRef, fkRef:(firmaPay && firmaPay.fkRef) || null,
+        reason:'kirim', kirimRef, fkRef:(firmaPay && firmaPay.fkRef) || null, ...(kNote ? { note: kNote } : {}),
         batches: objs.map(o=>({ localId:o.id, pid:o.pid, qty:o.qty, costUsd:o.costUsd, status,
           meta:{ bno, origin, cur, bankFeeUsd:o.bankFeeUsd, rateUsdUzs:o.rates.usdUzs, rateUsdCny:o.rates.usdCny, date:o.date, performedBy:o.performedBy, ...(o._goodsUsd > 0 ? { goodsUsd:o._goodsUsd } : {}) } })),
-        supplier: suppId ? { id:suppId, consignment:isConsign, goodsUsd:goodsTotalUsd, givenUsd: isConsign ? 0 : given } : null } });
+        supplier: suppId ? { id:suppId, consignment:isConsign, goodsUsd:goodsTotalUsd, givenUsd: isConsign ? 0 : given, rateUsdUzs:kirimRate(),   // v25.9 (60): qarz shu kirim kursida
+          ...(cur === 'UZS' ? { goodsUzs: Math.round(rows.reduce((t, x) => t + (+x.prodOrig || 0), 0) * 100) / 100 } : {}),
+          ...(prodBox && prodBox.cur !== 'USD' && given > 0 ? { givenUzs: toBoxCur(given) } : {}) } : null } });
     } catch(e) {
       toast('⛔ Kirim serverda saqlanmadi: ' + e.message + (given>0 ? " — to'lov allaqachon o'tgan (" + kirimRef + "), qayta bosing: ikkinchi marta to'lanmaydi." : ''), 'error');
       save(); return;
@@ -7071,7 +7084,7 @@ async function _kirimSaveCore(firmaPay) {
     if (isConsign) toast(`📋 Konsignatsiya (${suppForBatch?.name||''}) — qarz faqat sotilganda yoziladi`);
     const wasTransit0 = S.kirimStatus==='transit';
     auditLog(`Kirim: #${bno} — ${rows.length} xil mahsulot — ${CUR.fmtUsd(grand)}${wasTransit0?' (yo\'lda)':''}`);
-    S.importItems = []; S.kirimSuppId = null; S.kirimStatus = 'transit'; S.kirimFormOpen = false; S.kirimLocalUzs = null;   // v25.9: keyingi kirim — bugungi kurs
+    S.importItems = []; S.kirimSuppId = null; S.kirimStatus = 'transit'; S.kirimFormOpen = false; S.kirimLocalUzs = null; S.kirimNote = null;   // v25.9: keyingi kirim — bugungi kurs, izoh bo'sh
     save();
     toast(wasTransit0 ? `🚚 #${bno} — yo'lga chiqdi (yo'lda, ombor qoldig'iga qo'shilmadi)` : capped ? `⚠️ #${bno} kiritildi! Kassada yetarli pul yo'q — ${CUR.fmtUsd(given)} to'landi, qolgani ta'minotchi qarziga yozildi.` : `✅ ${rows.length} ta mahsulot kiritildi! Partiya: #${bno}`);
     pgKirim();
@@ -7093,7 +7106,7 @@ async function _kirimSaveCore(firmaPay) {
       date:(S.kirimDate||td()), status: S.kirimStatus==='transit' ? 'transit' : 'active', arrivedDate: S.kirimStatus==='transit' ? null : (S.kirimDate||td()),
       performedBy: (CURRENT_USER?.name || 'Admin'),
       kirimRef, fkRef: (firmaPay && firmaPay.fkRef) || null,
-      items: rows.map(x=>({pid:x.pid,qty:x.qty}))
+      items: rows.map(x=>({pid:x.pid,qty:x.qty})), ...(kNote ? { note: kNote } : {})
     });
   });
 
@@ -7116,7 +7129,7 @@ async function _kirimSaveCore(firmaPay) {
   auditLog(`Kirim: #${bno} — ${rows.length} xil mahsulot — ${CUR.fmtUsd(grand)}${wasTransit?' (yo\'lda)':''}`);
   S.importItems = [];
   S.kirimSuppId = null;
-  S.kirimLocalUzs = null;     // v25.9: keyingi kirim yana bugungi kursdan boshlanadi
+  S.kirimLocalUzs = null; S.kirimNote = null;     // v25.9: keyingi kirim yana bugungi kursdan boshlanadi, izoh bo'sh
   S.kirimStatus = 'transit';   // keyingi kirim yana «Yuklandi» holatidan boshlanadi
   S.kirimFormOpen = false;     // saqlangandan keyin forma yopiladi, yangi kirim tarixda ko'rinadi
   save();
@@ -13905,7 +13918,8 @@ function stEditTelegram() {
       ${meSw('st-tg-ev-customer', 'Mijozning oʻziga ham (botga ulanganlarga)', 'Nasiya xaridi, toʻlov va qaytarish kuni eslatmasi — mijozning shaxsiy Telegramiga, faqat oʻz maʼlumoti. Ulash: Mijozlar → kartada «Bot»', on('customer'))}
       ${meSw('st-tg-ev-pay', 'Mijoz qarz toʻlovi', 'Har toʻlovda: kim, qancha toʻladi va qancha qoldi; toʻliq yopilsa — alohida belgi', on('pay'))}
       ${meSw('st-tg-ev-dealer', 'Diller oldi-berdisi va toʻlovlari', 'Joʻnatma (sotish uchun yoki qarzga), qaytarish, diller savdosi, toʻlov — mahsulotlar roʻyxati va qarz qoldigʻi bilan', on('dealer'))}
-      ${meSw('st-tg-ev-stock', 'Tovar kirimi va filiallar oʻtkazmasi', 'Kirim (yetib kelganda), joʻnatma, soʻrov va qabul — faqat mahsulot va soni, narxsiz', on('stock'))}
+      ${meSw('st-tg-ev-stock', 'Tovar kirimi va filiallar oʻtkazmasi', 'Kirim: taʼminotchi, kurs, narx, toʻlov, qarz va izoh — faqat sizning asosiy guruhingizga va oʻsha filial guruhiga. Oʻtkazmalar — mahsulot va soni', on('stock'))}
+      ${meSw('st-tg-ev-stockPriceBranch', 'Kirim narxini filial guruhiga ham', 'Oʻchirilsa — narx, taʼminotchi va qarz faqat sizning asosiy guruhingizga; filial guruhiga faqat «mahsulot — soni». Boshqa filial va dillerlarga kirim hech qachon bormaydi', on('stockPriceBranch'))}
       ${meSw('st-tg-ev-shop', 'Onlayn doʻkon buyurtmasi', 'Vitrinadan yangi buyurtma kelganda: mijoz, mahsulotlar, summa', on('shop'))}
       ${meSw('st-tg-ev-month', 'Oy yakuni — dillerlar hisoboti', 'Har oyning 1-kuni: oʻtgan oy boʻyicha har diller olgani, toʻlagani va qarzi', on('month'))}
       ${meSw('st-tg-ev-copyMain', 'Asosiy guruhga hammasidan nusxa', 'Yoqiq boʻlsa — barcha filial va dillerlar xabarlari sizning asosiy guruhingizga ham keladi (umumiy nazorat)', on('copyMain'))}
@@ -14012,7 +14026,7 @@ function stSaveTelegram() {
   const _badDl = _dlChats.find(x => !/^-?\d{3,20}$|^@[A-Za-z0-9_]{4,64}$/.test(x));
   if (_badDl) { toast(`Dillerlar guruhi notoʻgʻri: ${_badDl} (@nom yoki -100… raqam)`, 'error'); return; }
   S.settings.tgDealerChats = [...new Set(_dlChats)].slice(0, 5);
-  S.settings.tgEvt = Object.fromEntries(['credit', 'pay', 'remind', 'dealer', 'stock', 'shop', 'month', 'copyMain', 'customer'].map(k => [k, !!document.getElementById('st-tg-ev-' + k)?.checked]));
+  S.settings.tgEvt = Object.fromEntries(['credit', 'pay', 'remind', 'dealer', 'stock', 'stockPriceBranch', 'shop', 'month', 'copyMain', 'customer'].map(k => [k, !!document.getElementById('st-tg-ev-' + k)?.checked]));
   // v25.1: filial va diller guruhlari — MAXFIYLIK: bitta guruh ikki filial/dillerga yoki egasining guruhiga berilmaydi
   const _CHAT_OK = (x) => /^-?\d{3,20}$|^@[A-Za-z0-9_]{4,64}$/.test(x);
   const _own = [];
@@ -15130,6 +15144,8 @@ function openExcelImportModal() {
           <input class="form-control" id="ei-usdcny" type="number" inputmode="decimal" min="0.1" step="any" value="${CUR.usdCny}"></div>
         <small class="bs-note" style="grid-column:1/-1">Sukut — bugungi kurs. Shu kirimning partiyalari va taʼminotchi qarzi aynan shu kursda qotadi, keyin oʻzgarmaydi.</small>
       </div>
+      <div class="form-group"><label class="form-label" for="ei-note">📝 Izoh (ixtiyoriy)</label>
+        <input class="form-control" id="ei-note" maxlength="300" autocomplete="off" placeholder="masalan: hisob-faktura №125"></div>
       <button type="button" class="btn btn-ghost" style="width:100%;justify-content:center;margin-bottom:12px" onclick="downloadExcelTemplate()">📥 Shablonni yuklab olish</button>
       <div class="form-group">
         <label class="form-label" for="ei-supp">Taʼminotchi (ixtiyoriy)</label>
@@ -15198,8 +15214,9 @@ async function importBatchXlsx() {
 
   const curSel = document.getElementById('ei-cur')?.value || 'USD';
   // v25.9: shu Excel kirimining kurslari (sukut — bugungi); partiya va qarzda shu kurs qotadi
+  const xlNote = String(document.getElementById('ei-note')?.value || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 300);   // v25.9: izoh
   const xlUzs = parseFloat(document.getElementById('ei-usduzs')?.value ?? CUR.usdUzs), xlCny = parseFloat(document.getElementById('ei-usdcny')?.value ?? CUR.usdCny);
-  if (!kirimRateOk(xlUzs)) { toast(`Kirim kursi notoʻgʻri: 1$ = ${KIRIM_RATE_MIN.toLocaleString('en-US').replace(/,/g, ' ')} … ${KIRIM_RATE_MAX.toLocaleString('en-US').replace(/,/g, ' ')} soʻm boʻlsin`, 'error'); return; }
+  if (!kirimRateOk(xlUzs)) { toast(kirimRateMsg(), 'error'); return; }
   if (!(xlCny > 0.1 && xlCny < 100)) { toast('Yuan kursi notoʻgʻri (1$ = 0,1 … 100 yuan)', 'error'); return; }
   const eiKind = document.getElementById('ei-kind')?.value || null;
   const eiDate = document.getElementById('ei-date')?.value || td();   // v25.6.9: eski sana bilan kirim (faqat administrator)
@@ -15395,7 +15412,7 @@ async function importBatchXlsx() {
       const finalCost = Math.round(r.baseCostUsd*10000)/10000;
       goodsTotal += (r.goodsUsd||0)*r.qty; // v10 (B13): qarzga faqat TOVAR qiymati (yo'lkira/bank/bojxona ta'minotchiga tegishli emas — qo'lda Kirim bilan bir xil)
       const uz = uzsAcc ? { accCur:'UZS', goodsUzs: Math.round((r.priceNative||0)*100)/100, costUzs: Math.round(((r.priceNative||0) + Math.max(0, (r.baseCostUsd||0) - (r.goodsUsd||0)) * xlUzs)*100)/100 } : {};   // yo'lkira/bank — aniq farqdan (yaxlitlash qoldig'isiz)
-      return {id:_ids[i],pid:r.p.id,bno,origin,cur:'USD',qty:r.qty,sold:0,costUsd:finalCost,goodsUsd:Math.round((r.goodsUsd||0)*10000)/10000,bankFeeUsd:0,suppId,consignment:isConsignImport,...uz,rates:{usdUzs:xlUzs,usdCny:xlCny},date:eiDate,status:'active',performedBy:(CURRENT_USER?.name||'Admin'),items:[]};
+      return {id:_ids[i],pid:r.p.id,bno,origin,cur:'USD',qty:r.qty,sold:0,costUsd:finalCost,goodsUsd:Math.round((r.goodsUsd||0)*10000)/10000,bankFeeUsd:0,suppId,consignment:isConsignImport,...uz,rates:{usdUzs:xlUzs,usdCny:xlCny},date:eiDate,status:'active',performedBy:(CURRENT_USER?.name||'Admin'),items:[],...(xlNote?{note:xlNote}:{})};
     });
     // v24.6: server bir so'rovda eng ko'pi 500 partiya qabul qiladi — katta fayl 400 talik QISMLARGA bo'linadi
     // (har qism serverda bitta tranzaksiya; ta'minotchi qarzi — har qismning o'z tovar qiymati).
@@ -15410,10 +15427,11 @@ async function importBatchXlsx() {
         const part = newBatches.slice(a, z);
         const goods = rows.slice(a, z).reduce((t, r) => t + (r.goodsUsd || 0) * r.qty, 0);
         try {
-          await fwLedgerCall('stock-debt-ops', { kind:'batches_create', payload:{ reason:'import',
+          await fwLedgerCall('stock-debt-ops', { kind:'batches_create', payload:{ reason:'import', ...(xlNote ? { note: xlNote } : {}),
             batches: part.map(o=>({ localId:String(o.id), pid:o.pid, qty:o.qty, costUsd:o.costUsd,
               meta:{ bno, origin:o.origin, cur:'USD', rateUsdUzs:o.rates.usdUzs, rateUsdCny:o.rates.usdCny, date:o.date, performedBy:o.performedBy, ...(o.goodsUsd > 0 ? { goodsUsd:o.goodsUsd } : {}) } })),   // 51: konsignatsiya qarzi tovar narxidan
-            supplier: suppId ? { id:suppId, consignment:isConsignImport, goodsUsd:Math.round(goods*10000)/10000 } : null } });
+            supplier: suppId ? { id:suppId, consignment:isConsignImport, goodsUsd:Math.round(goods*10000)/10000, rateUsdUzs:xlUzs,   // v25.9 (60): qarz shu kirim kursida
+              ...(curSel==='UZS' ? { goodsUzs: Math.round(rows.slice(a, z).reduce((t, r) => t + (r.priceNative || 0) * r.qty, 0) * 100) / 100 } : {}) } : null } });
         } catch(e) { failMsg = e.message; break; }
         prog.done.push(c); prog.bno = bno; xlImportProgSet(prog);
       }

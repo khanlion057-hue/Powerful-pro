@@ -6877,7 +6877,13 @@ function kirimCalc() {
   const totalOverheadUsd = cnyCostUsd + bankFeeUsd + customsUsd;
 
   // Overhead taqsimlash
-  const distributed = CUR.distributeUsd(totalOverheadUsd, itemsCalc, method);
+  // v25.9: «qo'lda» qatorlar (it.ovUnit — donaga xarajat $) o'z qiymatini oladi; qolgan xarajat — qolgan qatorlarga avtomatik.
+  // Kirimning jami xarajati = hamma qatorlar yig'indisi (kassadan shu chiqadi; ta'minotchi qarzi — faqat tovar narxidan).
+  const isMan = (it) => Number.isFinite(it.ovUnit) && it.ovUnit >= 0;
+  const manualUsd = itemsCalc.reduce((s,it)=>s+(isMan(it) ? it.ovUnit*it.qty : 0),0);
+  const autoItems = itemsCalc.filter(it=>!isMan(it));
+  const autoDist = CUR.distributeUsd(Math.max(0, totalOverheadUsd - manualUsd), autoItems, method);
+  const distributed = itemsCalc.map(it => isMan(it) ? it.ovUnit*it.qty : (autoDist[autoItems.indexOf(it)]||0));
 
   const rows = itemsCalc.map((it,i)=>{
     const p = S.products.find(x=>x.id===it.pid);
@@ -6885,10 +6891,12 @@ function kirimCalc() {
     const totalUsd = it.prodUsd + overheadPerThis;
     const costUsd  = totalUsd / it.qty;
     const sellUsd  = sellPrice(p, costUsd);
-    return { ...it, p, overheadPerThis, totalUsd, costUsd, sellUsd };
+    return { ...it, p, overheadPerThis, ovPerUnit: overheadPerThis / it.qty, manual: isMan(it), totalUsd, costUsd, sellUsd };
   });
 
   const grandUsd = rows.reduce((s,r)=>s+r.totalUsd,0);
+  const overTotalUsd = rows.reduce((s,r)=>s+r.overheadPerThis,0);
+  const _ovFocus = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('k-ov') ? { id: document.activeElement.dataset.id, s: document.activeElement.selectionStart, e: document.activeElement.selectionEnd } : null;
 
   const el = document.getElementById('k-result');
   if (!el) { CUR.usdCny = _savedGlobalCny; return; }
@@ -6896,13 +6904,18 @@ function kirimCalc() {
     <div class="formula-result-title">📐 TANNARX — ${cur==='CNY'?'🇨🇳 Yuan':cur==='UZS'?"🇺🇿 So'm":'🇺🇸 Dollar'} | Bojxona: ${method==='per_unit'?'Donaga bo\'lindi':'Summaga proport.'}</div>
     <div class="table-wrap" style="margin-bottom:10px">
       <table style="font-size:11px">
-        <thead><tr><th>Mahsulot</th><th>Dona</th><th>${cur==='CNY'?'¥':cur==='UZS'?"so'm":'$'} Narx</th><th>Prod $</th><th>+Overhead</th><th>Tannarx/dona</th><th>Sotish narxi</th></tr></thead>
+        <thead><tr><th>Mahsulot</th><th>Dona</th><th>${cur==='CNY'?'¥':cur==='UZS'?"so'm":'$'} Narx</th><th>Prod $</th><th>Xarajat / dona ($)</th><th>Jami xarajat</th><th>Tannarx/dona</th><th>Sotish narxi</th></tr></thead>
         <tbody>
-          ${rows.map(r=>`<tr>
+          ${rows.map(r=>`<tr class="${r.manual?'k-ov-man':''}">
             <td><code style="color:var(--gold)">${esc(r.p?.sku||'?')}</code></td>
             <td>${r.qty}</td>
             <td>${cur==='CNY'?CUR.fmtCny(r.price*r.qty):cur==='UZS'?CUR.fmtUzs(r.price*r.qty):CUR.fmtUsd(r.price*r.qty)}</td>
             <td>${CUR.fmtUsd(r.prodUsd)}</td>
+            <td class="k-ov-cell"><div class="k-ov-wrap">
+              <input class="form-control k-ov${r.ovBad?' bad':''}" data-id="${esc(String(r.id))}" type="text" inputmode="decimal" autocomplete="off" aria-label="Xarajat / dona ($)"
+                value="${esc(r.ovRaw != null ? r.ovRaw : (Math.round(r.ovPerUnit*100)/100).toFixed(2))}" oninput="kirimOvInput(this)">
+              ${r.manual ? `<span class="k-ov-tag">qoʻlda</span><button type="button" class="k-ov-reset" title="Avtomatik taqsimotga qaytarish" onclick="kirimOvReset('${esc(String(r.id))}')">↺ avtomatik</button>` : ''}
+            </div></td>
             <td style="color:var(--blue)">${CUR.fmtUsd(r.overheadPerThis)}</td>
             <td style="font-weight:700;color:var(--gold)">${CUR.fmtUsd(r.costUsd)}</td>
             <td style="color:var(--emerald)">${CUR.fmtUsd(r.sellUsd)}</td>
@@ -6913,10 +6926,26 @@ function kirimCalc() {
     <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px">
       <span>Jami: <strong style="color:var(--gold)">${CUR.fmtUsd(grandUsd)}</strong></span>
       ${bankFeeUsd>0?`<span>Bank 0.6%: <strong style="color:var(--blue)">${CUR.fmtUsd(bankFeeUsd)}</strong></span>`:''}
-      <span>Overhead: <strong>${CUR.fmtUsd(totalOverheadUsd)}</strong></span>
+      <span>Jami xarajat: <strong id="k-ov-total">${CUR.fmtUsd(overTotalUsd)}</strong></span>
+      ${Math.abs(overTotalUsd - totalOverheadUsd) > 0.005 ? `<span style="color:var(--text-muted)">(kiritilgan xarajatlar: ${CUR.fmtUsd(totalOverheadUsd)})</span>` : ''}
     </div>
     <div id="k-calc-data" data-rows='${JSON.stringify(rows.map(r=>({pid:r.pid,qty:r.qty,costUsd:r.costUsd,prodUsd:r.prodUsd,prodOrig:r.prodOrig,overUsd:r.overheadPerThis})))}' data-bank="${bankFeeUsd}" data-grand="${grandUsd}" data-goods="${goodsTotalUsd}"></div>`;
+  if (_ovFocus) { const f = el.querySelector(`.k-ov[data-id="${CSS.escape(_ovFocus.id)}"]`); if (f) { f.focus(); try { f.setSelectionRange(_ovFocus.s, _ovFocus.e); } catch (_) {} } }
   CUR.usdCny = _savedGlobalCny; // global kursni albatta qaytaramiz
+}
+// v25.9: donaga xarajatni qo'lda o'zgartirish — manfiy / noto'g'ri — rad (qabul qilinmaydi, maydon qizil, saqlash to'xtaydi)
+function kirimOvInput(inp) {
+  const it = (S.importItems||[]).find(x => String(x.id) === inp.dataset.id); if (!it) return;
+  const raw = String(inp.value || '').trim().replace(',', '.');
+  it.ovRaw = inp.value;
+  if (raw === '') { delete it.ovUnit; it.ovBad = false; delete it.ovRaw; }   // bo'sh — avtomatik
+  else if (/^\d+(\.\d*)?$|^\.\d+$/.test(raw) && +raw >= 0 && +raw <= 1e6) { it.ovUnit = Math.round(+raw * 10000) / 10000; it.ovBad = false; }
+  else it.ovBad = true;
+  kirimCalc();
+}
+function kirimOvReset(id) {
+  const it = (S.importItems||[]).find(x => String(x.id) === String(id)); if (!it) return;
+  delete it.ovUnit; delete it.ovRaw; it.ovBad = false; kirimCalc();
 }
 
 // v10: Kirim to'lovi "Bosh kassa"dan — AVVAL server (qoldiq yetarli bo'lsa atomik
@@ -6926,6 +6955,8 @@ let _kirimBusy = false;
 async function kirimSave() {
   { const el = document.getElementById('k-usduzs');   // v25.9: shu kirim kursi — 1 000 … 1 000 000 so'm
     if (el && !kirimRateOk(el.value)) { toast(kirimRateMsg(), 'error'); el.focus(); return; } }
+  { const bad = (S.importItems||[]).find(x => x.ovBad);   // v25.9: donaga xarajat — manfiy yoki noto'g'ri
+    if (bad) { toast('Xarajat / dona notoʻgʻri: 0 yoki undan katta son kiriting (masalan 3.50)', 'error'); document.querySelector(`.k-ov[data-id="${CSS.escape(String(bad.id))}"]`)?.focus(); return; } }
   if (S.kirimDate && !fwBackdateCheck(S.kirimDate)) return;   // v25.6.9: eski sana — kelajak / yopilgan oy emas
   if (_kirimBusy) return;
   if (document.getElementById('k-source-box')?.value !== 'firma') {

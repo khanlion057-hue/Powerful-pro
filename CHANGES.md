@@ -6,6 +6,9 @@
   kirim kursidan past to'liq to'lov endi rad etilmaydi. P155 (PGlite: xato 60 siz qayta ko'rsatilgan).
 - **Kirim xabari Telegramda:** ta'minotchi, kurs, har mahsulot soni va summasi, JAMI, to'landi, qarzga, ta'minotchi qarzi (bazadan), izoh; yo'ldagi tovar —
   «Tovar yetib keldi». Faqat egasi guruhi va o'sha filial guruhiga; «Kirim narxini filial guruhiga ham» o'chirilsa — filialga faqat «mahsulot — soni». P156, P111 (yangi qoida).
+- **Donaga xarajatni qo'lda o'zgartirish** (kirim hisob jadvali, «Xarajat / dona ($)»): sukut — avtomatik taqsimot; o'zgarsa tannarx, qator va kirim jami xarajati,
+  sotuv narxi darhol qayta hisoblanadi; «qo'lda» qator umumiy xarajat o'zgarsa tegilmaydi (qolgani boshqalarga), «↺ avtomatik» — bekor qiladi. Ta'minotchi qarzi —
+  faqat tovar narxidan; kassadan xarajat = yangi jami xarajat; partiya va serverda aynan shu tannarx. Manfiy — rad. P157.
 - **Kirim izohi** (qo'lda va Excel) — Telegram xabarida. **Tuzatildi:** «Tovar kirimi» xabarlarini o'chirish sozlamasi serverda saqlanmasdi.
 
 # POWERFUL GROUP — v25.9: barcha Telegram ishlari bitta botda (59-migratsiya) (2026-11-28)

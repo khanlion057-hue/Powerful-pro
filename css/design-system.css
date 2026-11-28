@@ -4154,3 +4154,11 @@ a.air-btn{ text-decoration:none; }
 .air-dr-t{ margin:0; font-size:13px; color:var(--text-secondary); white-space:pre-line; overflow-wrap:anywhere; }
 .air-ap .air-h{ margin-top:12px; }
 .air-tgl a{ color:#229ed9; font-weight:700; }
+
+/* v25.9: kirim — donaga xarajatni qo'lda o'zgartirish (telefon 390 px: maydon va tugma ≥ 44 px) */
+#k-result .k-ov-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:96px}
+#k-result .k-ov{width:88px;min-height:44px;padding:6px 8px;font-size:16px;font-weight:700;text-align:right}
+#k-result .k-ov.bad{border-color:var(--red,#d33);box-shadow:0 0 0 2px rgba(221,51,51,.18)}
+#k-result .k-ov-man .k-ov{border-color:var(--gold,#c8901a);background:rgba(200,144,26,.08)}
+#k-result .k-ov-tag{font-size:10px;font-weight:700;color:var(--gold-dark,#9a6a0e);text-transform:uppercase;letter-spacing:.02em}
+#k-result .k-ov-reset{min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--border,#ddd);border-radius:10px;background:var(--bg-card,#fff);color:var(--text,#222);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}

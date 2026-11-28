@@ -4568,7 +4568,8 @@ function pmForm(p, prefillName) {
   const isNew = !p; p = p || (prefillName ? { name: String(prefillName).slice(0, 200) } : {});
   if (!isNew) FW_AFTER_ADD = null;
   const cost = isNew ? 0 : getCostFIFO(p.id), st = isNew ? 0 : getStock(p.id);
-  const r = p.markupPct != null ? p.markupPct : 25, o = p.optMarkupPct != null ? p.optMarkupPct : 15;
+  const dm = fwDefMarkup();   // v25.9: yangi mahsulot — Sozlamalardagi ustama; mavjud (foizsiz) — avvalgidek 25/15
+  const r = p.markupPct != null ? p.markupPct : (isNew ? dm.r : 25), o = p.optMarkupPct != null ? p.optMarkupPct : (isNew ? dm.o : 15);
   PMF = { pid: p.id || null, cat: p.cat || '', unit: p.unit || 'dona', bcs: Array.isArray(p.barcodes) ? p.barcodes.slice() : [] };
   pgInit(isNew ? null : p);
   const cats = [...new Set((S.products || []).map(x => x.cat).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
@@ -13183,6 +13184,7 @@ function pgSozlamalar() {
       ro({ic:'calc', c:'indigo', t:'Savdoda soʻm yaxlitlash', sub:`Narx ${fwNum(FWRound.steps({ ...st, roundingEnabled: true }).price)} soʻmga, jami summa ${fwNum(FWRound.steps({ ...st, roundingEnabled: true }).total)} soʻmga yaxlitlanadi (mijoz foydasiga)`, toggle:true, id:'st-rounding', checked: st.roundingEnabled!==false, on:"stSetRounding(this.checked)"}),
       ro({ic:'calc', c:'sky', t:'Yaxlitlash qadamlari', sub:'Narx — eng yaqin qadamga (yarmi tepaga); jami — har doim pastga', val:`${fwNum(FWRound.steps({ ...st, roundingEnabled: true }).price)} / ${fwNum(FWRound.steps({ ...st, roundingEnabled: true }).total)}`, on:"stRoundStepsSheet()"}),
       ro({ic:'warning', c:'amber', t:'\u00abOmborda kam\u00bb chegarasi', sub:'Yangi mahsulotlar uchun', val:`${n(st.lowStockDefault??1)} dona`, on:"stLowStockSheet()"}),
+      ro({ic:'percent', c:'emerald', t:'Kirimda avtomatik ustama', sub:'Yangi mahsulotlar uchun · mavjudlari oʻzgarmaydi', val:`${fwDefMarkup().r}% / ${fwDefMarkup().o}%`, on:"stMarkupSheet()"}),
       ro({ic:'receipt', c:'indigo', t:'Chek dizayni', sub:'Logo, bannerlar, shior, ranglar, koʻrsatiladigan maʼlumotlar — jonli koʻrinish (PDF va termoprinter)', on:"stReceiptDesign()"}),
       ro({ic:'edit', c:'indigo', t:'Chek yozuvi (standart)', sub: esc(st.receipt||'Xaridingiz uchun rahmat!') + ' · filial oʻz matnini bersa — oʻshanisi', on:"stEditReceipt()"}),
     ]) : group('Butun firma', [
@@ -13423,6 +13425,32 @@ function stSaveLowStock() {
   S.settings.lowStockDefault = v;
   if (document.getElementById('st-low-all').checked) S.products.forEach(p=>{ p.minStock = v; });
   auditLog('«Omborda kam» chegarasi: '+v); closeSheet(); pgSozlamalar(); fwSaveToast('Saqlandi');
+}
+
+// ── v25.9: KIRIMDA AVTOMATIK USTAMA (sukut 25% / 15%, egasi o'zgartiradi) ──
+// Faqat YANGI yaratiladigan mahsulotlarga (Excel kirim, qo'lda yangi mahsulot) qo'llanadi. Mavjud mahsulotlarning foizi va
+// narxi O'ZGARMAYDI (ularda markupPct allaqachon yozilgan; yozilmaganlari avvalgidek 25/15 dan hisoblanadi — kutilmagan siljish yo'q).
+function fwDefMarkup() {
+  const st = (typeof S !== 'undefined' && S && S.settings) || {}, ok = (v) => v !== '' && v != null && Number.isFinite(+v) && +v >= 0 && +v <= 1000;
+  return { r: ok(st.defMarkupPct) ? +st.defMarkupPct : 25, o: ok(st.defOptMarkupPct) ? +st.defOptMarkupPct : 15 };
+}
+function stMarkupSheet() {
+  const d = fwDefMarkup();
+  openSheet({ic:'percent', c:'emerald', title:'Kirimda avtomatik ustama', sub:'Yangi mahsulotning sotuv narxi tannarxga shu foizni qoʻshib hisoblanadi',
+    body:`<div class="bs-card">
+      <label class="bs-lbl" for="st-mk-r">Chakana ustama, %</label>
+      <input class="bs-in" id="st-mk-r" type="text" inputmode="decimal" autocomplete="off" value="${d.r}">
+      <label class="bs-lbl" for="st-mk-o" style="margin-top:10px">Optom / diller ustama, %</label>
+      <input class="bs-in" id="st-mk-o" type="text" inputmode="decimal" autocomplete="off" value="${d.o}">
+    </div><p class="bs-info">${ICONF.info}<span>Faqat <b>yangi</b> mahsulotlarga qoʻllanadi (Excel kirimi va yangi mahsulot qoʻshish). Mavjud mahsulotlarning narxi oʻzgarmaydi — ularni mahsulot kartasida alohida oʻzgartirish mumkin. Excel faylida chakana/optom narx ustuni boʻlsa — oʻsha narx ustun.</span></p>`,
+    foot:`<button class="bs-btn" onclick="stSaveMarkup()">Saqlash</button>`});
+}
+function stSaveMarkup() {
+  const r = parseFloat(String(document.getElementById('st-mk-r').value).replace(',', '.')), o = parseFloat(String(document.getElementById('st-mk-o').value).replace(',', '.'));
+  if (!(r >= 0 && r <= 1000) || !(o >= 0 && o <= 1000)) { toast('Foiz 0 dan 1000 gacha boʻlsin', 'error'); return; }
+  S.settings.defMarkupPct = Math.round(r * 100) / 100; S.settings.defOptMarkupPct = Math.round(o * 100) / 100;
+  auditLog(`Kirimda avtomatik ustama: chakana ${S.settings.defMarkupPct}%, optom ${S.settings.defOptMarkupPct}% (faqat yangi mahsulotlarga)`);
+  closeSheet(); pgSozlamalar(); fwSaveToast('Saqlandi');
 }
 
 // ── Chek printeri ──
@@ -15035,7 +15063,7 @@ async function importProducts(input) {
         updated++;
         p = existing;
       } else {
-        p = {id:uid(),sku,name,cat:xlText(v[3+off])||'Boshqa',brand:xlText(v[4+off]),unit:'dona',minStock:(S.settings?.lowStockDefault??1),maxStock:100,image:null,markupPct:25,optMarkupPct:15,pointPct:0};
+        p = {id:uid(),sku,name,cat:xlText(v[3+off])||'Boshqa',brand:xlText(v[4+off]),unit:'dona',minStock:(S.settings?.lowStockDefault??1),maxStock:100,image:null,markupPct:fwDefMarkup().r,optMarkupPct:fwDefMarkup().o,pointPct:0};   // v25.9: Sozlamalardagi ustama
         S.products.push(p);
         added++;
       }
@@ -15230,7 +15258,7 @@ async function importBatchXlsx() {
       let p = S.products.find(x=>x.sku===r.sku);
       if (!p) {
         // Yangi SKU — avtomatik yangi mahsulot yaratamiz
-        p = { id:uid(), sku:r.sku, name:r.name||r.sku, cat:r.cat||'Boshqa', brand:r.brand, unit:'dona', minStock:(S.settings?.lowStockDefault??1), maxStock:100, image:null, markupPct:25, optMarkupPct:15, pointPct:0 };
+        p = { id:uid(), sku:r.sku, name:r.name||r.sku, cat:r.cat||'Boshqa', brand:r.brand, unit:'dona', minStock:(S.settings?.lowStockDefault??1), maxStock:100, image:null, markupPct:fwDefMarkup().r, optMarkupPct:fwDefMarkup().o, pointPct:0 };   // v25.9: Sozlamalardagi ustama
         S.products.push(p);
         newProdCnt++;
       } else {

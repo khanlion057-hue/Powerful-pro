@@ -176,7 +176,10 @@ async function testOutbox() {
   // tgEvents: vaqtinchalik xatoda xabar navbatga tushadi (ops yoqiq bo'lsa)
   const src = fs.readFileSync(path.join(FN, '_lib', 'tgEvents.js'), 'utf8');
   assert.match(src, /ops\.RETRYABLE\(b\.description\)\) await ops\.enqueue\(ctx\.admin/);
-  assert.equal((src.match(/, admin \}\);/g) || []).length, 6, "6 ta hodisa admin'ni uzatadi (v25.6.9: kirim, o'tkazma)");
+  // v25.9: sanash o'rniga — HAR BIR send(st, ...) chaqiruvi admin'ni uzatadi (kirim xabari: egasi/filial alohida yuborilganda ham)
+  const sends = src.match(/await send\(st, [^;]*\);/g) || [];
+  assert.ok(sends.length >= 10, 'send chaqiruvlari topildi: ' + sends.length);
+  for (const c of sends) assert.match(c, /\{[^}]*\badmin\b[^}]*\}\);$/, "hodisa admin'ni uzatmaydi: " + c);
   const daily = fs.readFileSync(path.join(FN, 'telegram-daily-report.js'), 'utf8');
   assert.match(daily, /ops\.flushOutbox\(admin, st\.tgBotToken\)/); assert.match(daily, /ops_cleanup/); assert.match(daily, /ops\.usageText\(admin\)/);
 }

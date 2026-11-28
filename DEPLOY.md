@@ -5,6 +5,9 @@ Ishlab turgan `powerful-pro.netlify.app` ni shu versiyaga o'tkazish. Noldan yang
 > ⚠️ Hisobot bahosi — **NOT PRODUCTION READY** (`AUDIT-HISOBOT.md`). Kod va migratsiyalar lokal
 > PostgreSQL'da (PGlite + haqiqiy PostgreSQL 16) sinalgan, lekin **production bazada 24/25/26/27 hali qo'llanmagan**.
 > Avval **sinov havolasi (preview) + sinov bazasi**da 3-qadamni bajaring.
+> **v25.9 (kirim kursi):** **60-migratsiya** (`supabase-migration-60-kirim-kursi.sql`, ASCII) — **56 dan KEYIN**, **saytdan OLDIN**. `stock_debt_op` (kirim)
+> endi shu kirim kursini ishlatadi: so'mli ta'minotchi qarzi aynan kirimdagi so'mda, kassa to'lovi tekshiruvi kirim kursida ham (bugungidan ±25% gacha;
+> undan ko'p — bugungi kurs). Oxirgi qator — tekshiruv (ikkala ustun `true`). Qayta ishga tushirsa zarar qilmaydi. Eski sayt bilan ham ishlaydi (kurs bermasa — avvalgidek).
 > **v25.9 (yagona Telegram bot):** **59-migratsiya** (`supabase-migration-59-bot-inbox.sql`, ASCII) — **48 va 58 dan KEYIN**, **saytdan OLDIN**.
 > Bitta jadval `tg_inbox` (bot qabul qilgan «/start kod» va guruh/kanal holati; oddiy shaxsiy matn saqlanmaydi; faqat server), `ops_cleanup` — 48 soatdan
 > eskisini o'chiradi. Tekshiruv: `supabase-migration-59-verify.sql` (hamma ustun `true`). Qayta ishga tushirsa zarar qilmaydi.

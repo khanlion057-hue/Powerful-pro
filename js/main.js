@@ -6914,7 +6914,7 @@ function kirimCalc() {
             <td class="k-ov-cell"><div class="k-ov-wrap">
               <input class="form-control k-ov${r.ovBad?' bad':''}" data-id="${esc(String(r.id))}" type="text" inputmode="decimal" autocomplete="off" aria-label="Xarajat / dona ($)"
                 value="${esc(r.ovRaw != null ? r.ovRaw : (Math.round(r.ovPerUnit*100)/100).toFixed(2))}" oninput="kirimOvInput(this)">
-              ${r.manual ? `<span class="k-ov-tag">qoʻlda</span><button type="button" class="k-ov-reset" title="Avtomatik taqsimotga qaytarish" onclick="kirimOvReset('${esc(String(r.id))}')">↺ avtomatik</button>` : ''}
+              ${r.manual ? `<span class="k-ov-tag">qoʻlda</span><button type="button" class="k-ov-reset" title="Avtomatik taqsimotga qaytarish" onclick="kirimOvReset('${escJsAttr(String(r.id))}')">↺ avtomatik</button>` : ''}
             </div></td>
             <td style="color:var(--blue)">${CUR.fmtUsd(r.overheadPerThis)}</td>
             <td style="font-weight:700;color:var(--gold)">${CUR.fmtUsd(r.costUsd)}</td>

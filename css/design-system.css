@@ -3806,10 +3806,9 @@ button.pos-thumb{ cursor:zoom-in; }
 .fw-gal-x{ position:absolute; right:14px; top:14px; width:42px; height:42px; border-radius:50%; border:0; background:#ffffff; color:#17181c; font-size:24px; line-height:1; cursor:pointer; box-shadow:0 6px 18px -6px #000a; z-index:2; }
 .fw-gal-card{ width:min(100%,460px); background:#fff; color:#17181c; border-radius:28px; overflow:hidden; box-shadow:0 30px 70px -20px #000c; animation:fwGalIn .22s ease-out; }
 @keyframes fwGalIn{ from{ transform:translateY(14px) scale(.97); opacity:.4; } }
+.fw-gal.fw-gal-shown .fw-gal-card{ animation:none; }   /* v25.9: rasm almashganda karta siljimaydi */
 .fw-gal-main{ position:relative; aspect-ratio:1; max-height:62vh; width:100%; background:#f1efe9; border-radius:28px; overflow:hidden; }
 .fw-gal-main > img{ width:100%; height:100%; object-fit:cover; display:block; }
-.fw-gal-prev, .fw-gal-next{ position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:50%; border:0; background:#ffffffd9; color:#17181c; font-size:26px; line-height:1; cursor:pointer; box-shadow:0 4px 12px -4px #0008; }
-.fw-gal-prev{ left:10px; } .fw-gal-next{ right:10px; }
 .fw-gal-n{ position:absolute; right:12px; top:12px; background:rgba(12,13,16,.55); color:#fff; border-radius:99px; padding:3px 10px; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
 .fw-gal-th{ position:absolute; left:0; right:0; bottom:12px; display:flex; gap:8px; justify-content:center; padding:0 12px; }
 .fw-gal-th button{ flex:none; width:58px; height:58px; border-radius:14px; border:2px solid transparent; background:#fff; padding:0; overflow:hidden; cursor:pointer; opacity:.82; box-shadow:0 6px 14px -6px #000a; }

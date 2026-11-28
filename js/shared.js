@@ -3049,7 +3049,8 @@ if (typeof document !== 'undefined') {
 
 // ════════════════════════════════════════════════════════════
 // v25.4 — RASM KO'RGICH (egasi talabi): ro'yxatdagi kichik rasm bosilganda mahsulotning BARCHA rasmlari to'liq ekranda.
-// fwGallery([url, ...], sarlavha, boshlang'ich indeks). Oldinga/orqaga: tugma, klaviatura (← →), barmoq bilan surish; Esc — yopish.
+// fwGallery([url, ...], sarlavha, boshlang'ich indeks). Almashtirish: kichik rasmlar, klaviatura (← →), barmoq bilan surish; Esc — yopish.
+// v25.9 (egasi): rasm ustidagi ‹ › strelka tugmalari olib tashlandi.
 // Faqat https va data:image havolalar ko'rsatiladi.
 // ════════════════════════════════════════════════════════════
 function fwGallery(urls, title, start, sub) {
@@ -3066,21 +3067,20 @@ function fwGallery(urls, title, start, sub) {
     ov.innerHTML = `<button type="button" class="fw-gal-x" aria-label="Yopish">×</button>
       <div class="fw-gal-card">
         <div class="fw-gal-main"><img src="${e(list[i])}" alt="${e(title || '')}">
-          ${many ? '<button type="button" class="fw-gal-prev" aria-label="Oldingi rasm">‹</button><button type="button" class="fw-gal-next" aria-label="Keyingi rasm">›</button>' : ''}
           <span class="fw-gal-n">${i + 1} / ${list.length}</span>
           ${many ? `<div class="fw-gal-th">${list.map((u, k) => `<button type="button" data-k="${k}" class="${k === i ? 'on' : ''}" aria-label="${k + 1}-rasm"><img src="${e(u)}" alt=""></button>`).join('')}</div>` : ''}
         </div>
         <div class="fw-gal-cap"><b class="fw-gal-t">${e(title || 'Rasm')}</b>${sub ? `<small>${e(sub)}</small>` : ''}</div>
       </div>`;
   };
+  // v25.9: ochilish animatsiyasi faqat bir marta — rasm almashganda karta qayta «sakramaydi»
+  ov.addEventListener('animationend', (ev) => { if (ev.target.classList && ev.target.classList.contains('fw-gal-card')) ov.classList.add('fw-gal-shown'); });
   const go = (d) => { i = (i + d + list.length) % list.length; paint(); };
   const close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); if (typeof fwBackDone === 'function') fwBackDone('fwgal'); if (prevFocus && prevFocus.focus) try { prevFocus.focus({ preventScroll: true }); } catch (_) {} };   // v25.6.8: «Orqaga» ham yopadi
   const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } else if (ev.key === 'ArrowRight') go(1); else if (ev.key === 'ArrowLeft') go(-1); };
   ov.addEventListener('click', (ev) => {
     const t = ev.target;
     if (t.closest('.fw-gal-x') || t === ov) return close();
-    if (t.closest('.fw-gal-next')) return go(1);
-    if (t.closest('.fw-gal-prev')) return go(-1);
     const th = t.closest('.fw-gal-th button'); if (th) { i = +th.dataset.k; paint(); }
   });
   let x0 = null;

@@ -34,7 +34,7 @@ async function testPosImages() {
       await page.click('#pos-list .pos-thumb.has'); await page.waitForSelector('#fw-gal');
       assert.equal(await page.evaluate(() => S.cart.length), 0, 'rasmni bosish savatga qo\'shmaydi');
       assert.equal(await page.$eval('#fw-gal .fw-gal-n', (e) => e.textContent.trim()), '1 / 2');
-      await page.click('#fw-gal .fw-gal-next');
+      await page.click('#fw-gal .fw-gal-th button[data-k="1"]');   // v25.9: strelkalar yo'q — kichik rasm bilan almashtiriladi
       assert.equal(await page.$eval('#fw-gal .fw-gal-n', (e) => e.textContent.trim()), '2 / 2');
       assert.match(await page.$eval('#fw-gal .fw-gal-t', (e) => e.textContent), /\S/);
       await page.keyboard.press('Escape'); await page.waitForSelector('#fw-gal', { state: 'detached' });

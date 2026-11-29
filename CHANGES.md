@@ -9,6 +9,9 @@
 - **Donaga xarajatni qo'lda o'zgartirish** (kirim hisob jadvali, «Xarajat / dona ($)»): sukut — avtomatik taqsimot; o'zgarsa tannarx, qator va kirim jami xarajati,
   sotuv narxi darhol qayta hisoblanadi; «qo'lda» qator umumiy xarajat o'zgarsa tegilmaydi (qolgani boshqalarga), «↺ avtomatik» — bekor qiladi. Ta'minotchi qarzi —
   faqat tovar narxidan; kassadan xarajat = yangi jami xarajat; partiya va serverda aynan shu tannarx. Manfiy — rad. P157.
+- **APK (xodimlar ilovasi, `uz.powerfulgroup.app`): 1.0.10 → 1.0.11 (versionCode 11 → 12)**, o'sha kalit bilan imzolangan (SHA-256 17:5F:54:F6…84:DE,
+  saytdagi `assetlinks.json` bilan bir xil) — eski ilova ustidan yangilanadi. Do'kon ilovasi (1.0.4) o'zgarmadi. Sozlamalar → Versiya: v25.4 → **v25.9**
+  (raqam yangilanmay qolgan edi). Production: 60-migratsiya qo'llangan, sayt deploy qilingan.
 - **Sozlamalar ko'rigi (5-band):** 28 ta oyna 360/390/1280 px da tekshirildi — JS xatosi va siljish yo'q. Telefonda oyna/panel ichidagi tugma va
   maydonlar ≥ 44 px (avval Telegram oynasida 29 px, yopish 34–40 px, filial oynasi 36 px, chek dizayni 32–36 px). «Filial cheki» — panel to'g'ri filial
   bo'limiga ochiladi; «Tez kirish» bo'limi (stil yo'q edi) — tuzatildi. P160 (har oynani avtomatik tekshiradi; tgEvt/chek kalitlari server ro'yxatida).

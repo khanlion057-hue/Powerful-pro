@@ -200,3 +200,6 @@ exports.handler = async (event) => {
     return serverError(e, 'onec-data', "1C ma'lumotlarini olib bo'lmadi");
   }
 };
+
+// v25.2: kuzatuv — so'rovlar cheklovi, xato va sekinlik haqida egasiga xabar (_lib/monitor.js)
+exports.handler = require('./_lib/monitor').wrap('onec-data', exports.handler);

@@ -19,6 +19,8 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/$ROOTDIR"; R="$TMP/$ROOTDIR"
 git archive --format=tar HEAD | tar -x -C "$R"
+# v25.9: integratsiya/ (masalan 1C sinxron — kompyuterda ishlaydigan Python skript) sayt relizi emas — ZIP'ga kirmaydi
+rm -rf "$R/integratsiya"
 grep -q '^commit=[0-9a-f]\{7,\}$' "$R/RELEASE" || { echo "⛔ RELEASE to'ldirilmadi (.gitattributes export-subst)"; exit 2; }
 [ -f "$R/index.html" ] && [ -f "$R/404.html" ] && [ -f "$R/netlify.toml" ] || { echo "⛔ index.html / 404.html / netlify.toml root papkada emas"; exit 2; }
 BAD=$(cd "$R" && find . \( -name node_modules -o -name .git -o -name logs -o -name backups -o -name dist -o -name '.env*' -o -name '*.log' \) ! -name .env.example -print | head -5)

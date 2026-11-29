@@ -5,3 +5,25 @@ dist/
 .env.*
 !.env.example
 *.log
+
+# Maxfiy fayllar — hech qachon GitHub'ga tushmasin
+*.env
+.env.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+service-account*.json
+credentials*.json
+# Mahalliy bazalar va zaxiralar
+*.sqlite
+*.sqlite3
+*.db
+backups/
+*.dump
+# 1C sinx skriptining mahalliy holati
+tools/1c-sync/logs/
+tools/1c-sync/sync_state.json
+tools/1c-sync/*.lock

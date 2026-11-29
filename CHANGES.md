@@ -9,6 +9,9 @@
 - **Donaga xarajatni qo'lda o'zgartirish** (kirim hisob jadvali, «Xarajat / dona ($)»): sukut — avtomatik taqsimot; o'zgarsa tannarx, qator va kirim jami xarajati,
   sotuv narxi darhol qayta hisoblanadi; «qo'lda» qator umumiy xarajat o'zgarsa tegilmaydi (qolgani boshqalarga), «↺ avtomatik» — bekor qiladi. Ta'minotchi qarzi —
   faqat tovar narxidan; kassadan xarajat = yangi jami xarajat; partiya va serverda aynan shu tannarx. Manfiy — rad. P157.
+- **Telegram: har filial va diller guruhi** (Sozlamalar → Telegram bot): har qatorda chat ID yoki @guruh, «Topish» (bot qo'shilgan guruhlar; asosiy va
+  boshqa joyga berilgani — «band»), «Sinov» (aynan shu guruhga, «bu yerga faqat X maʼlumotlari keladi»), holat belgisi; xatolar o'zbekcha. P159, P15.
+- **Rasm ko'rgich:** ‹ › strelkalar olib tashlandi (kichik rasm, surish, ← → qoladi); almashganda karta sakramaydi. P158, P94.
 - **Kirim izohi** (qo'lda va Excel) — Telegram xabarida. **Tuzatildi:** «Tovar kirimi» xabarlarini o'chirish sozlamasi serverda saqlanmasdi.
 
 # POWERFUL GROUP — v25.9: barcha Telegram ishlari bitta botda (59-migratsiya) (2026-11-28)

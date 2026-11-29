@@ -13905,7 +13905,7 @@ async function fwTgBotRefresh(quiet) {
   catch (e) { if (!quiet) toast('Bot nomini olib boʻlmadi: ' + e.message, 'warning'); return ''; }
 }
 function stEditTelegram() {
-  const st = S.settings;
+  const st = S.settings; _tgChatsCache = null;   // v25.9: har ochilishda guruhlar qayta olinadi
   const isSet = _stTgTokenSet();
   if (isSet) setTimeout(() => fwTgBotRefresh(true).then(n => { const el = document.getElementById('st-tg-bot'); if (el && n) el.innerHTML = `Ulangan bot: <a href="https://t.me/${esc(n)}" target="_blank" rel="noopener"><b>@${esc(n)}</b></a>`; }), 50);
   modal(`
@@ -13957,10 +13957,10 @@ function stEditTelegram() {
       ${meField('Barcha dillerlar umumiy guruhi (ixtiyoriy)', `<input class="form-control" id="st-tg-dealer-chats" placeholder="@kanal_nomi, -1001234567890" value="${esc((Array.isArray(st.tgDealerChats)?st.tgDealerChats:[]).join(', '))}">`, "Faqat egasi/rahbariyat uchun — barcha dillerlar xabarlari. Boʻsh qolsa — asosiy guruhga.")}`; })()}
       ${meSec('Filial guruhlari — har biriga faqat oʻz filiali')}
       <p class="bs-note" style="margin:-4px 0 8px">Filial guruhiga faqat shu filialning nasiya, toʻlov, eslatma va kunlik hisoboti boradi. Boshqa filial maʼlumoti chiqmaydi.</p>
-      ${Object.keys(S._store || { baza: 1 }).map(k => meField(esc(branchName(k)), `<input class="form-control" data-tg-br="${esc(k)}" placeholder="-1001234567890 yoki @guruh" value="${esc((st.tgBranchChats || {})[k] || '')}">`, '')).join('')}
+      ${Object.keys(S._store || { baza: 1 }).map(k => tgGroupRow('br', k, branchName(k), (st.tgBranchChats || {})[k])).join('')}
       ${meSec('Diller guruhlari — har biriga faqat oʻzi')}
       <p class="bs-note" style="margin:-4px 0 8px">Diller guruhiga faqat shu dillerning joʻnatma, qaytarish, savdo, toʻlov va oy yakuni hisoboti boradi. Boshqa diller maʼlumoti chiqmaydi.</p>
-      ${(S.dealers || []).length ? (S.dealers || []).map(d => meField(esc(d.name || ('Diller #' + d.id)), `<input class="form-control" data-tg-dl="${esc(String(d.id))}" placeholder="-1001234567890 yoki @guruh" value="${esc((st.tgDealerChatMap || {})[d.id] || '')}">`, '')).join('') : '<p class="bs-note">Hali diller yoʻq.</p>'}
+      ${(S.dealers || []).length ? (S.dealers || []).map(d => tgGroupRow('dl', String(d.id), d.name || ('Diller #' + d.id), (st.tgDealerChatMap || {})[d.id])).join('') : '<p class="bs-note">Hali diller yoʻq.</p>'}
       ${meSec("Yangi mahsulot eʼloni (onlayn-doʻkon)")}
       ${meSw('st-tg-ann', "Yangi mahsulot qoʻshilganda kanal/guruhlarga eʼlon qilinsin", "Rasm, nom, narx va havola bilan. Bir mahsulot bir chatga faqat bir marta yuboriladi; xato boʻlsa — qayta yuborish mumkin.", !!st.tgAnnounceOn)}
       <div class="tgw-row" style="margin-bottom:8px"><a class="btn btn-ghost btn-sm" id="tgw-add-channel" href="${fwTgBotName() ? 'https://t.me/' + esc(fwTgBotName()) + '?startchannel=powerful&admin=post_messages' : '#'}" target="_blank" rel="noopener">Botni kanalga admin qilish ↗</a>
@@ -14034,6 +14034,77 @@ function stTgPick(kind, id, btn) {
   btn.closest('.tgw-chips')?.querySelectorAll('.tgw-chip').forEach(b => b.classList.toggle('on', b === btn || (kind === 'ann' && b.classList.contains('on'))));
   toast(kind === 'ann' ? 'Qoʻshildi — «Saqlash»ni bosing' : 'Guruh tanlandi — sinov xabarini yuboring yoki «Saqlash»ni bosing');
 }
+// v25.9 (egasi, 3-band): HAR FILIAL VA DILLER GURUHI — chat ID yoki @guruh, «Topish» (bot qo'shilgan guruhlar), «Sinov» (aynan shu guruhga),
+// holat belgisi. Maxfiylik: bitta guruh ikki joyga yoki egasining asosiy guruhiga berilmaydi (saqlashda ham tekshiriladi).
+const TG_CHAT_RE = /^-?\d{3,20}$|^@[A-Za-z0-9_]{4,64}$/;
+function tgGroupRow(kind, key, name, val) {
+  const id = `tgg-${kind}-${String(key).replace(/[^A-Za-z0-9_-]/g, '_')}`;
+  return `<div class="tgg" id="${id}" data-kind="${kind}" data-key="${esc(String(key))}">
+    <div class="tgg-h"><b>${esc(name)}</b><em class="tgg-st" aria-live="polite">${val ? 'kiritilgan' : 'kiritilmagan'}</em></div>
+    <div class="tgg-row">
+      <input class="form-control" data-tg-${kind}="${esc(String(key))}" data-name="${esc(name)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="-100… yoki @guruh" value="${esc(val || '')}" oninput="tgGroupInput('${id}')">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="tgGroupFind('${id}')">Topish</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="tgGroupTest('${id}')">Sinov</button>
+    </div>
+    <div class="tgw-chips tgg-chips"></div>
+  </div>`;
+}
+function _tgg(id) { const r = document.getElementById(id); return r ? { r, inp: r.querySelector('input'), st: r.querySelector('.tgg-st'), chips: r.querySelector('.tgg-chips'), name: r.querySelector('input').dataset.name } : null; }
+function _tggSt(g, cls, text) { g.st.className = 'tgg-st ' + (cls || ''); g.st.textContent = text; }
+function tgGroupInput(id) {
+  const g = _tgg(id); if (!g) return; const v = g.inp.value.trim();
+  if (!v) _tggSt(g, '', 'kiritilmagan'); else if (!TG_CHAT_RE.test(v)) _tggSt(g, 'bad', '⚠️ format: -100… raqam yoki @guruh'); else _tggSt(g, '', 'kiritilgan — sinab koʻring');
+}
+// Qaysi guruh qayerda band: asosiy, umumiy dillerlar va boshqa qatorlar
+function _tgBusy(exceptInp) {
+  const m = new Map(); const main = (document.getElementById('st-tg-chat')?.value || '').trim(); if (main) m.set(main, 'asosiy guruh');
+  String(document.getElementById('st-tg-dealer-chats')?.value || '').split(/[\s,;]+/).filter(Boolean).forEach(x => m.set(x, 'dillerlar umumiy guruhi'));
+  document.querySelectorAll('.tgg input').forEach(i => { const v = i.value.trim(); if (v && i !== exceptInp) m.set(v, i.dataset.name); });
+  return m;
+}
+let _tgChatsCache = null;
+async function tgGroupFind(id) {
+  const g = _tgg(id); if (!g) return;
+  if (!_cloudEnabled) { g.chips.innerHTML = '<small>Faqat onlayn rejimda</small>'; return; }
+  g.chips.innerHTML = '<small>Qidirilmoqda…</small>';
+  try {
+    if (!_tgChatsCache) { const j = await _stTgCall('find_chats'); _stTgSetBot(j.bot); _tgChatsCache = j.chats || []; }
+    const list = _tgChatsCache.filter(c => c.type !== 'channel');
+    if (!list.length) { _tgChatsCache = null; g.chips.innerHTML = `<small class="tgw-warn">Hech narsa topilmadi. Botni «${esc(g.name)}» guruhiga qoʻshing, guruhga bitta xabar yozing va qayta bosing.</small>`; return; }
+    const busy = _tgBusy(g.inp);
+    g.chips.innerHTML = list.map(c => { const v = c.username ? '@' + c.username : c.id, b = busy.get(c.id) || (c.username ? busy.get('@' + c.username) : null);
+      return `<button type="button" class="tgw-chip${g.inp.value.trim() === v || g.inp.value.trim() === c.id ? ' on' : ''}" ${b ? 'disabled' : ''} onclick="tgGroupPick('${id}','${escJsAttr(c.id)}')"><b>${esc(c.title)}</b><small>${b ? 'band: ' + esc(b) : 'guruh'}</small></button>`; }).join('');
+  } catch (e) { g.chips.innerHTML = `<small class="tgw-warn">${esc(e.message)}</small>`; }
+}
+function tgGroupPick(id, chat) {
+  const g = _tgg(id); if (!g) return;
+  g.inp.value = chat; g.chips.innerHTML = ''; tgGroupInput(id);
+  tgGroupTest(id);   // tanlangach — darhol sinov xabari (guruhga yozish mumkinligi aniq bo'ladi)
+}
+function tgErrUz(d) {
+  const s = String(d || '');
+  if (/chat not found/i.test(s)) return 'Guruh topilmadi — bot guruhga qoʻshilmagan yoki ID notoʻgʻri';
+  if (/kicked|blocked/i.test(s)) return 'Bot guruhdan chiqarib yuborilgan — qayta qoʻshing';
+  if (/not enough rights|have no rights|not a member/i.test(s)) return 'Botga yozish ruxsati yoʻq — guruhga aʼzo (kanalda — admin) qiling';
+  if (/upgraded to a supergroup/i.test(s)) return 'Guruh superguruhga aylangan — «Topish»ni qayta bosing (ID oʻzgargan)';
+  return s || 'xato';
+}
+async function tgGroupTest(id) {
+  const g = _tgg(id); if (!g) return; const v = g.inp.value.trim();
+  if (!v) { _tggSt(g, 'bad', 'Avval guruhni kiriting yoki «Topish»'); return; }
+  if (!TG_CHAT_RE.test(v)) { _tggSt(g, 'bad', '⚠️ format: -100… raqam yoki @guruh'); return; }
+  const b = _tgBusy(g.inp).get(v); if (b) { _tggSt(g, 'bad', `⛔ Bu guruh allaqachon: ${b} — boshqa guruh bering`); return; }
+  if (!_cloudEnabled) { _tggSt(g, 'bad', 'Faqat onlayn rejimda'); return; }
+  const token = (document.getElementById('st-tg-token')?.value || '').trim();
+  if (!token && !_stTgTokenSet()) { _tggSt(g, 'bad', 'Avval 1-qadam: bot tokeni'); return; }
+  _tggSt(g, '', 'yuborilmoqda…');
+  try {
+    const r = await authFetch('/.netlify/functions/telegram-test', { method: 'POST', body: JSON.stringify({ token: token || undefined, chatId: v, label: g.name }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) _tggSt(g, 'ok', '✅ ishlayapti — guruhga sinov xabari bordi');
+    else _tggSt(g, 'bad', '⛔ ' + tgErrUz(j.description || j.error));
+  } catch (e) { _tggSt(g, 'bad', "⛔ Telegramga ulanib boʻlmadi — internetni tekshiring"); }
+}
 function _stTgRead() {
   return { token: document.getElementById('st-tg-token').value.trim(), chat: document.getElementById('st-tg-chat').value.trim() };
 }
@@ -14061,7 +14132,7 @@ function stSaveTelegram() {
   // v25.1: filial va diller guruhlari — MAXFIYLIK: bitta guruh ikki filial/dillerga yoki egasining guruhiga berilmaydi
   const _CHAT_OK = (x) => /^-?\d{3,20}$|^@[A-Za-z0-9_]{4,64}$/.test(x);
   const _own = [];
-  const _readMap = (attr) => { const o = {}; document.querySelectorAll(`[${attr}]`).forEach(el => { const v = el.value.trim(); if (v) { o[el.getAttribute(attr)] = v; _own.push({ v, who: el.closest('.me-field, .form-group, label')?.querySelector('label, .me-l, b')?.textContent || el.getAttribute(attr) }); } }); return o; };
+  const _readMap = (attr) => { const o = {}; document.querySelectorAll(`input[${attr}]`).forEach(el => { const v = el.value.trim(); if (v) { o[el.getAttribute(attr)] = v; _own.push({ v, who: el.dataset.name || el.getAttribute(attr) }); } }); return o; };
   const _brMap = _readMap('data-tg-br'), _dlMap = _readMap('data-tg-dl');
   const _badOwn = _own.find(x => !_CHAT_OK(x.v));
   if (_badOwn) { toast(`Guruh notoʻgʻri: ${_badOwn.v} (@nom yoki -100… raqam)`, 'error'); return; }

@@ -4161,3 +4161,15 @@ a.air-btn{ text-decoration:none; }
 #k-result .k-ov-man .k-ov{border-color:var(--gold,#c8901a);background:rgba(200,144,26,.08)}
 #k-result .k-ov-tag{font-size:10px;font-weight:700;color:var(--gold-dark,#9a6a0e);text-transform:uppercase;letter-spacing:.02em}
 #k-result .k-ov-reset{min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--border,#ddd);border-radius:10px;background:var(--bg-card,#fff);color:var(--text,#222);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+
+/* v25.9 (3-band): filial / diller guruhi qatori — topish, sinov, holat (telefon: tugmalar ≥ 44 px) */
+.tgg{border:1px solid var(--border,#e3e6ea);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:var(--bg-card,#fff)}
+.tgg-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.tgg-h b{font-size:14px}
+.tgg-st{font-style:normal;font-size:12px;color:var(--text-muted);text-align:right}
+.tgg-st.ok{color:var(--emerald,#13805b);font-weight:600}.tgg-st.bad{color:var(--red,#c62828);font-weight:600}
+.tgg-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+.tgg-row .form-control{min-height:44px;min-width:0}
+.tgg-row .btn{min-height:44px;padding:0 12px}
+.tgg-chips{margin-top:8px}
+.tgw-chip[disabled]{opacity:.5;cursor:not-allowed}

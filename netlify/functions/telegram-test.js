@@ -65,6 +65,7 @@ exports.handler = async (event) => {
       }
       return json({ ok: true, bot, chats: [...chats.values()].slice(0, 20) }, 200);
     }
+    const label = typeof body.label === 'string' ? body.label.replace(/[\u0000-\u001f\u007f<>]+/g, ' ').trim().slice(0, 60) : '';
     if (!token || !chatId) return json({ ok: false, error: 'Token va Chat ID kerak' }, 400);
     if (!TOKEN_RE.test(token)) return json({ ok: false, error: "Token formati noto'g'ri" }, 400);
     if (!CHAT_RE.test(chatId)) return json({ ok: false, error: "Chat ID formati noto'g'ri" }, 400);
@@ -75,7 +76,8 @@ exports.handler = async (event) => {
     try {
       const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-        body: JSON.stringify({ chat_id: chatId, text: `✅ ${String(st.company || 'ERP').slice(0, 60)}: bot ulandi` }),
+        // v25.9: filial/diller guruhi sinovi — qaysi guruh va unga nima kelishi aytiladi (oddiy matn, parse_mode yo'q)
+        body: JSON.stringify({ chat_id: chatId, text: `✅ ${String(st.company || 'ERP').slice(0, 60)}: bot ulandi` + (label ? `\n${label} guruhi — bu yerga faqat ${label} maʼlumotlari keladi.` : '') }),
       });
       tg = await r.json().catch(() => ({}));
     } finally { clearTimeout(t); }

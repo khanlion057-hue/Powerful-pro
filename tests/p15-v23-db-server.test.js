@@ -300,6 +300,12 @@ async function testTelegramAndPartnerScope() {
     assert.match(sentUrl, /api\.telegram\.org\/bot123456/, 'server saqlangan token bilan yubordi');
     assert.ok(!r.body.includes('SECRET_TOKEN_VALUE'), 'javobda token yo\'q');
     assert.equal(body(r).ok, false); assert.equal(body(r).description, 'chat not found');
+    // v25.9 (3-band): filial/diller guruhi sinovi — xabarda guruh nomi; boshqaruv belgilari va <> olib tashlanadi; token javobda yo'q
+    { let sent = null; global.fetch = async (u, o) => { sent = JSON.parse(o.body); return { json: async () => ({ ok: true }) }; };
+      try { r = await tt(post({ chatId: '@filial_guruh', label: '729-filial\n<b>x</b>' }, 't-admin')); } finally { global.fetch = realFetch; }
+      assert.equal(body(r).ok, true); assert.equal(sent.chat_id, '@filial_guruh'); assert.equal(sent.parse_mode, undefined, 'oddiy matn');
+      assert.match(sent.text, /\n729-filial b x \/b guruhi — bu yerga faqat 729-filial b x \/b maʼlumotlari keladi\.$/, sent.text);
+      assert.ok(!r.body.includes('SECRET_TOKEN_VALUE')); }
     // v25: oson ulash — bot nomi (getMe) va bot qo'shilgan guruh/kanallar (getUpdates); chiqib ketilgani ko'rsatilmaydi; token javobda yo'q
     global.fetch = async (u) => { const m = String(u).split('/').pop();
       if (m === 'getMe') return { json: async () => ({ ok: true, result: { username: 'Powerful_hisobchi_bot', first_name: 'Hisobchi' } }) };

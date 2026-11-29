@@ -1,3 +1,10 @@
+# POWERFUL GROUP — v25.9: 1C sinxronizatsiya (61-migratsiya, ixtiyoriy) (2026-11-30)
+- **`integratsiya/1c-sinxron/sync_1c.py` (yangi):** 1C OData'dan mahsulotlar, omborlar, ombor qoldiqlari va kirim hujjatlarini (sana, qatorlar) o'qib,
+  `onec_*` jadvallarga yozadi. 1C GUID bo'yicha upsert — dublikat yo'q, o'zgarmagan yozuvga tegilmaydi; kirimlar — oxirgi sinxronizatsiyadan beri;
+  natija konsol va `logs/sync.log` da. `--check`, `--dry-run`, `--loop`, `--full`, `--only`.
+- **61-migratsiya (yangi, QO'LLANMAGAN):** `onec_products`, `onec_warehouses`, `onec_stock`, `onec_receipts`, `onec_receipt_items` — faqat server (RLS, brauzer
+  ko'rmaydi). POWERFUL hisobiga (app_data, batches, stock_ledger, qarz/kassa) tegmaydi. schema.sql ga kiritilmagan. P161.
+
 # POWERFUL GROUP — v25.9: kirim — o'z kursi, avtomatik ustama, to'liq Telegram xabari (60-migratsiya) (2026-11-28)
 - **Kirimda avtomatik ustama** (Sozlamalar → «Kirimda avtomatik ustama», sukut 25% / 15%): faqat yangi mahsulotlarga (Excel va qo'lda); mavjudlari o'zgarmaydi. P153.
 - **Har kirimning o'z dollar kursi:** kirim formasida va Excel oynasida «Shu kirim kursi» (sukut — bugungi, eslab qolinmaydi); partiya va qarzda muzlaydi;

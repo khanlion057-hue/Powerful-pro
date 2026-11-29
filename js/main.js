@@ -13543,7 +13543,7 @@ function stEditProfile() {
       <div class="st-logo-row"><span id="st-logo-prev">${fwBrandMark()}</span>
         <div style="min-width:0"><b style="display:block;font-size:14px">Logotip</b><small style="color:var(--text-muted);font-size:11.5px">Menyu, kirish oynasi, chek, portallar va brauzer belgisida chiqadi</small>
           <div class="st-logo-btns" style="margin-top:8px"><label class="bs-btn ghost" style="min-height:36px;padding:0 12px;cursor:pointer">${ICONF.upload}<span>Yuklash</span><input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="stBrandLogoPick(this)"></label>
-          <button type="button" class="bs-btn ghost" style="min-height:36px;padding:0 12px" onclick="stBrandLogoReset()">Standart</button></div></div></div>
+          <button type="button" class="bs-btn ghost" style="min-height:44px;padding:0 12px" onclick="stBrandLogoReset()">Standart</button></div></div></div>
       <label class="bs-lbl" for="st-comp">Firma (brend) nomi</label><input class="bs-in" id="st-comp" maxlength="60" value="${esc(fwBrand().name)}">
       <label class="bs-lbl" for="st-slogan">Shior (ixtiyoriy)</label><input class="bs-in" id="st-slogan" maxlength="80" placeholder="Masalan: Sifat va ishonch" value="${esc(fwBrand().slogan||'')}">
       <label class="bs-lbl" for="st-phone">Doʻkon telefoni</label><input class="bs-in" id="st-phone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" value="${esc(st.shopPhone||'')}">
@@ -13646,9 +13646,9 @@ function stReceiptDesign() {
   const sw = (k, lbl, sub) => `<label class="bs-card bs-rowc" style="padding:10px 14px"><span><b class="bs-t">${lbl}</b>${sub ? `<small class="bs-note">${sub}</small>` : ''}</span><span class="st-sw"><input type="checkbox" id="rc-${k}" ${d[k] ? 'checked' : ''} onchange="stRcSet('${k}',this.checked)"><i></i></span></label>`;
   const imgRow = (k, lbl, onK) => `<div class="bs-card"><b class="bs-t">${lbl}</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
       <label class="bs-btn ghost" style="min-height:36px;padding:0 12px;cursor:pointer">${ICONF.upload}<span>Yuklash / almashtirish</span><input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="stRcPickImage('${k}',this)"></label>
-      <button type="button" class="bs-btn ghost" style="min-height:36px;padding:0 12px" onclick="stRcSet('${k}','')">Standart</button>
-      ${onK ? `<button type="button" class="bs-btn ghost" style="min-height:36px;padding:0 12px" onclick="stRcSet('${onK}',false);document.getElementById('rc-${onK}').checked=false">Oʻchirish</button>` : ''}</div></div>`;
-  const col = (k, lbl) => `<label class="bs-card bs-rowc" style="padding:8px 14px"><span><b class="bs-t">${lbl}</b></span><input type="color" id="rc-${k}" value="${esc(d[k])}" oninput="stRcSet('${k}',this.value)" style="width:48px;height:32px;border:0;background:none;padding:0"></label>`;
+      <button type="button" class="bs-btn ghost" style="min-height:44px;padding:0 12px" onclick="stRcSet('${k}','')">Standart</button>
+      ${onK ? `<button type="button" class="bs-btn ghost" style="min-height:44px;padding:0 12px" onclick="stRcSet('${onK}',false);document.getElementById('rc-${onK}').checked=false">Oʻchirish</button>` : ''}</div></div>`;
+  const col = (k, lbl) => `<label class="bs-card bs-rowc" style="padding:8px 14px"><span><b class="bs-t">${lbl}</b></span><input type="color" id="rc-${k}" value="${esc(d[k])}" oninput="stRcSet('${k}',this.value)" style="width:48px;height:44px;border:0;background:none;padding:0"></label>`;
   openSheet({ ic: 'receipt', c: 'indigo', title: 'Chek dizayni', sub: 'POWERFUL GROUP korporativ cheki — oʻzgarish darhol koʻrinadi',
     body: `<div class="bs-card" style="position:sticky;top:-1px;z-index:3;gap:8px">
         ${segCtl([['color', 'PDF · rangli'], [80, '80 mm'], [72, '72 mm'], [58, '58 mm']].map(([v, l]) => [`'${v}'`, l]), `'${_rcMode}'`, 'stRcMode')}

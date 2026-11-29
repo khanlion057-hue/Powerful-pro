@@ -4173,3 +4173,23 @@ a.air-btn{ text-decoration:none; }
 .tgg-row .btn{min-height:44px;padding:0 12px}
 .tgg-chips{margin-top:8px}
 .tgw-chip[disabled]{opacity:.5;cursor:not-allowed}
+
+/* v25.9 (5-band, Sozlamalar ko'rigi): telefonda (barmoq) oyna va pastki panellar ichida bosiladigan hamma narsa ≥ 44 px.
+   Avval: Telegram oynasida 29 px tugmalar, yopish (×) 34–40 px, filial oynasi 36 px, tanlov tugmalari 42 px, chek dizaynida 32–36 px.
+   Kompyuter (sichqoncha) — o'zgarmaydi. */
+@media (pointer:coarse){
+  .modal-overlay .modal-close, .bs-x{ min-width:44px; min-height:44px; }
+  .modal-overlay .btn, .modal-overlay a.btn, .bs-box .btn, .bs-box .bs-btn, .fw-pw-btn{ min-height:44px; }
+  .modal-overlay a.btn, .bs-box a.btn{ display:inline-flex; align-items:center; justify-content:center; }
+  .bs-seg > button{ min-height:44px; }
+  .modal-overlay .form-control, .bs-box .form-control, .bs-box input.form-control{ min-height:44px; }
+  .bt-go{ width:44px; height:44px; }
+  .modal-overlay .modal-footer > .btn, .fw-pw-btn.sm, .pos-seg.wide button{ min-height:44px; }
+}
+
+/* v25.9 (5-band): «Tez kirish» bo'limi (sozlamalar paneli) — stil yo'q edi: sarlavha, izoh va tugma bir-biriga yopishardi */
+.fw-qk{ display:flex; flex-direction:column; gap:10px; }
+.fw-qk-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.fw-qk-row > span{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 auto; }
+.fw-qk-row > span b{ font-size:14px; } .fw-qk-row > span small{ font-size:12.5px; color:var(--text-muted); line-height:1.35; }
+.fw-qk-row > button{ flex:none; min-height:44px; padding:0 14px; white-space:nowrap; }

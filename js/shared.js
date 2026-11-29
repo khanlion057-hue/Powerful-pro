@@ -1627,7 +1627,7 @@ function ptSettingsOpen(o) {
       <div class="pos-sec">SKANER</div>
       <span class="pos-seg wide">${opt(sm, 'camera', 'Telefon kamerasi', 'ptSetScan')}${opt(sm, 'usb', 'USB / Bluetooth skaner', 'ptSetScan')}</span>
       <div class="pos-hint">${sm === 'camera' ? 'Qidiruv yonidagi tugma kamerani ochadi va shtrix-kodni oʻzi oʻqiydi.' : 'Skaner kodni yozib Enter bosadi — qidiruv maydoni oʻzi qabul qiladi.'}</div>
-      ${br ? `<div class="pos-sec">FILIAL — ${esc(PTS.filial || '')}</div>
+      ${br ? `<div class="pos-sec" id="pts-branch">FILIAL — ${esc(PTS.filial || '')}</div>
         <label class="pos-lbl" for="pts-rc">Chek pastidagi matn</label><textarea class="pos-in" id="pts-rc" rows="2" maxlength="200" ${br.canEdit ? '' : 'disabled'} placeholder="Xaridingiz uchun rahmat!">${esc(bs.receipt || '')}</textarea>
         <label class="pos-lbl" for="pts-ph">Filial telefoni</label><input class="pos-in" id="pts-ph" maxlength="40" inputmode="tel" ${br.canEdit ? '' : 'disabled'} value="${esc(bs.phone || '')}">
         <label class="pos-lbl" for="pts-ad">Manzil</label><input class="pos-in" id="pts-ad" maxlength="200" ${br.canEdit ? '' : 'disabled'} value="${esc(bs.address || '')}">

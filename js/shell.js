@@ -195,6 +195,8 @@ function shellMySettings() {
     password: (typeof _db !== 'undefined' && _db && _db.auth && CURRENT_USER && CURRENT_USER.kind === 'staff')
       ? async (pw) => { const { error } = await _db.auth.updateUser({ password: pw }); if (error) throw new Error(error.message || 'Parol oʻzgarmadi'); } : null,
     onLogout: appLogout });
+  // v25.9 (5-band): Sozlamalar → «Filial cheki» qatoridan ochilganda — to'g'ri filial bo'limiga (mavzu va skaner ostida qolib ketmasin)
+  if (S.page === 'sozlamalar') setTimeout(() => { const h = document.getElementById('pts-branch'); if (h) h.scrollIntoView({ block: 'start' }); }, 60);
 }
 
 // ════════════════════════════════════════════════════════════

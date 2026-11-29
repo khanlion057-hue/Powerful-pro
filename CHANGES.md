@@ -9,6 +9,9 @@
 - **Donaga xarajatni qo'lda o'zgartirish** (kirim hisob jadvali, «Xarajat / dona ($)»): sukut — avtomatik taqsimot; o'zgarsa tannarx, qator va kirim jami xarajati,
   sotuv narxi darhol qayta hisoblanadi; «qo'lda» qator umumiy xarajat o'zgarsa tegilmaydi (qolgani boshqalarga), «↺ avtomatik» — bekor qiladi. Ta'minotchi qarzi —
   faqat tovar narxidan; kassadan xarajat = yangi jami xarajat; partiya va serverda aynan shu tannarx. Manfiy — rad. P157.
+- **Sozlamalar ko'rigi (5-band):** 28 ta oyna 360/390/1280 px da tekshirildi — JS xatosi va siljish yo'q. Telefonda oyna/panel ichidagi tugma va
+  maydonlar ≥ 44 px (avval Telegram oynasida 29 px, yopish 34–40 px, filial oynasi 36 px, chek dizayni 32–36 px). «Filial cheki» — panel to'g'ri filial
+  bo'limiga ochiladi; «Tez kirish» bo'limi (stil yo'q edi) — tuzatildi. P160 (har oynani avtomatik tekshiradi; tgEvt/chek kalitlari server ro'yxatida).
 - **Telegram: har filial va diller guruhi** (Sozlamalar → Telegram bot): har qatorda chat ID yoki @guruh, «Topish» (bot qo'shilgan guruhlar; asosiy va
   boshqa joyga berilgani — «band»), «Sinov» (aynan shu guruhga, «bu yerga faqat X maʼlumotlari keladi»), holat belgisi; xatolar o'zbekcha. P159, P15.
 - **Rasm ko'rgich:** ‹ › strelkalar olib tashlandi (kichik rasm, surish, ← → qoladi); almashganda karta sakramaydi. P158, P94.

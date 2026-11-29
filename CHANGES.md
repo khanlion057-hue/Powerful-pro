@@ -1,3 +1,18 @@
+# POWERFUL GROUP — v25.10: «1C maʼlumotlari» boʻlimi va 1C sinxronizatsiyasi (61-migratsiya) (2026-11-29)
+- **61-migratsiya (production'da QO'LLANGAN):** `onec_*` jadvallari — 1C mahsulotlari, ombor qoldig'i, kirimlar, spravochniklar (kontragentlar,
+  hamkorlar, omborlar/dillerlar, kassalar) va registr qoldiqlari; tahrirlar navbati `onec_edit_queue`; ruxsatlar `onec.view`, `onec.edit`
+  (hech bir rolga avtomatik berilmaydi). Brauzer rollari jadvallarni o'qiy olmaydi; sinx skripti faqat token bilan (`onec_ingest*`, `onec_edits_take`,
+  `onec_edit_result`) va faqat `onec_*` ga yozadi. 1C foydalanuvchilari (parollar) hech qachon qabul qilinmaydi. POWERFUL'ning o'z ombori, kassasi va
+  qarzlariga TEGILMAYDI.
+- **Yangi boʻlim «1C maʼlumotlari»** (menyu → Sheriklar): ombordagi tovar tannarxi, xaridorlar/dillerlar qarzi, «biz qarzmiz»; Kontragentlar
+  (turi, telefon, manzil, qarzi/haqqi), Dillerlar (qarz, ulardagi tovar), Hamkorlar; qidiruv (ism yoki telefon raqami), filtrlar. Summalar 1C
+  «Бош сахифа» hisoboti bilan sentigacha tekshirilgan (musbat — «ҳаққи», manfiy — «қарзи»; ombor — faqat musbat qatorlar). Telefon 1C da alohida
+  maydonda bo'lmasa — nomdan olinadi («nomdan» belgisi).
+- **Tahrir → 1C:** ism, telefon, manzil, mas'ul shaxs, izoh (`onec.edit`). Navbatga yoziladi, mahalliy skript (`tools/1c-sync`) har 2 daqiqada 1C ga
+  yozadi; 1C da shu orada boshqa qiymat kiritilgan bo'lsa — ustidan yozilmaydi («ziddiyat»), yozilgach qayta o'qib tasdiqlanadi. Qarz va summalar
+  o'zgarmaydi. Bir yozuvga bir vaqtda bitta ochiq tahrir. «Tahrirlar» oynasi — kim, qachon, nima, holati. Server: `onec-data`.
+- **`tools/1c-sync`:** 1C (OData) → POWERFUL sinx skripti (Windows: `.bat` fayllar, Task Scheduler). P161 (server, xavfsizlik, brauzer).
+
 # POWERFUL GROUP — v25.9: kirim — o'z kursi, avtomatik ustama, to'liq Telegram xabari (60-migratsiya) (2026-11-28)
 - **Kirimda avtomatik ustama** (Sozlamalar → «Kirimda avtomatik ustama», sukut 25% / 15%): faqat yangi mahsulotlarga (Excel va qo'lda); mavjudlari o'zgarmaydi. P153.
 - **Har kirimning o'z dollar kursi:** kirim formasida va Excel oynasida «Shu kirim kursi» (sukut — bugungi, eslab qolinmaydi); partiya va qarzda muzlaydi;

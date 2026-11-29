@@ -1255,14 +1255,17 @@ const PERMISSIONS_CATALOG = [
   {key:'reklama.view', module:'reklama', label:"AI-reklamani ko'rish (nomzodlar, navbat, tarix)"},
   {key:'reklama.create', module:'reklama', label:'AI-reklama posti tayyorlash (matn, rasm, video)'},
   {key:'reklama.publish', module:'reklama', label:'AI-reklamani Telegram kanalga yuborish va qoralamani tasdiqlash'},
-  {key:'reklama.settings', module:'reklama', label:'AI-reklama sozlamalari (kanal, til, mezonlar, avtopilot)'}
+  {key:'reklama.settings', module:'reklama', label:'AI-reklama sozlamalari (kanal, til, mezonlar, avtopilot)'},
+  // v25.10 (61): 1C bo'limi — hech bir rolga avtomatik berilmaydi
+  {key:'onec.view', module:'onec', label:"1C maʼlumotlarini koʻrish (dillerlar, kontragentlar, hamkorlar, qarzlar)"},
+  {key:'onec.edit', module:'onec', label:'1C da ism, telefon, manzil va izohni tahrirlash'}
 ];
 const RBAC_MODULE_LABELS = {
   dashboard:'Bosh sahifa', savdo:'Savdo', qaytarish:'Qaytarishlar', mahsulotlar:'Mahsulotlar',
   ombor:'Ombor', kirim:'Import/Kirim', mijozlar:'Mijozlar', taminotchilar:"Ta'minotchilar",
   hamkorlar:'Hamkorlar', dillerlar:'Dillerlar', sotuvchilar:'Sotuvchilar/Xodimlar',
   kassalar:'Kassalar', xarajatlar:'Xarajatlar', hisobot:'Hisobotlar', sozlamalar:'Sozlamalar', rollar:'Rollar',
-  firma_kassa:'Bosh kassa', reklama:'AI-reklama'
+  firma_kassa:'Bosh kassa', reklama:'AI-reklama', onec:'1C'
 };
 // Sidebar bandi (data-page) -> shu sahifani ko'rish uchun kerak ruxsat kaliti
 const PAGE_VIEW_PERMISSION = {
@@ -1274,7 +1277,7 @@ const PAGE_VIEW_PERMISSION = {
   rollar:'rollar.manage', firmakassa:'firma_kassa.view', dokon:'savdo.view', cheklar:'savdo.view', jurnal:'savdo.view'
 };
 // v24.7: bir nechta ruxsatdan biri yetarli bo'lgan sahifalar (masalan, filial boshqaruvchisida faqat «sotuvchilar.manage» bor)
-const PAGE_VIEW_ANY = { sotuvchilar:['sotuvchilar.view','sotuvchilar.manage'] };
+const PAGE_VIEW_ANY = { sotuvchilar:['sotuvchilar.view','sotuvchilar.manage'], onec:['onec.view','onec.edit'] };   // v25.10 (61): 1C bo'limi
 // «a|b» — biri bo'lsa yetarli (data-perm atributi uchun)
 function hasAnyPerm(spec) { return String(spec || '').split('|').some(k => !k || hasPerm(k.trim())); }
 function canSeePage(page) {
@@ -2161,6 +2164,7 @@ function saveBranchPin(key) {
 // ════════════════════════════════════════════
 const _svg = (inner)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const ICONS = {
+  onec:_svg(`<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>`),   // v25.10 (61): 1C bo'limi
   dashboard:_svg(`<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>`),
   savdo:_svg(`<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>`),
   qaytarish:_svg(`<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>`),
@@ -2274,7 +2278,7 @@ const NAMES = {
   taminotchilar:"Ta'minotchilar", hamkorlar:'Hamkorlar', dillerlar:'Dillerlar', filiallar:'Filiallar', sotuvchilar:'Xodimlar',
   kassalar:'Kassalar', xarajatlar:'Xarajatlar', firmakassa:'Bosh kassa', dokon:"Onlayn-do'kon",
   hisobot:'Statistika', sozlamalar:'Sozlamalar', rollar:'Rollar va ruxsatlar',
-  cheklar:'Barcha cheklar', jurnal:'Amallar jurnali'
+  cheklar:'Barcha cheklar', jurnal:'Amallar jurnali', onec:'1C maʼlumotlari'
 };
 const LOGO_GLYPH = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5"/></svg>`;
 const BRAND_MARK_SVG = `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="12" fill="#B8700C"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M24 11 12 17l12 6 12-6z"/><path d="M12 24l12 6 12-6"/><path d="M12 31l12 6 12-6"/></g></svg>`;
@@ -2353,7 +2357,8 @@ function renderPage(p) {
     firmakassa: (typeof pgFirmaKassa === 'function' ? pgFirmaKassa : ()=>{}),
     dokon: (typeof pgDokon === 'function' ? pgDokon : ()=>{}),
     hisobot:pgHisobot, sozlamalar:pgSozlamalar, rollar:pgRollar,
-    cheklar: (typeof pgCheklar === 'function' ? pgCheklar : ()=>{}), jurnal: (typeof pgJurnal === 'function' ? pgJurnal : ()=>{})
+    cheklar: (typeof pgCheklar === 'function' ? pgCheklar : ()=>{}), jurnal: (typeof pgJurnal === 'function' ? pgJurnal : ()=>{}),
+    onec: (typeof pgOnec === 'function' ? pgOnec : ()=>{})
   };
   if (fns[p]) fns[p]();
 }

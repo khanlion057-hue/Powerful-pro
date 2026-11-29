@@ -177,6 +177,7 @@ function shellProfile() {
         ${can('savdo.view') ? row('history', 'blue', 'Jurnal', 'Kim nimani oʻzgartirgan · edi → boʻldi', "go('jurnal')") : ''}
         ${can('kassalar.transact') ? row('swap', 'emerald', 'Ayirboshlash', 'Valyuta almashtirish (kassalar orasida)', 'openExchange()') : ''}
         ${typeof khCanClose !== 'function' || khCanClose() ? row('kassaClose', 'amber', 'Kun yakuni — kassa yopish', 'Kunlik hisob va Bosh kassaga topshirish', 'openKunlikHisob()') : ''}
+        ${typeof canSeePage !== 'function' || canSeePage('onec') ? row('building', 'gold', '1C maʼlumotlari', 'Dillerlar, kontragentlar, hamkorlar, qarzlar', "go('onec')") : ''}
       </div>
       <div class="sh-list">
         ${canSet ? row('settings', 'text-muted', 'Sozlamalar', 'Profil, brend, dizayn mavzusi, Telegram, zaxira', "go('sozlamalar')")

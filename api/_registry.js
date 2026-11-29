@@ -1,6 +1,8 @@
 // AVTOMATIK YARATILADI (scripts/gen-vercel-api.js) — qo'lda o'zgartirmang.
 'use strict';
 module.exports = {
+  'ai-ads': () => require('../netlify/functions/ai-ads.js'),
+  'ai-ads-cron': () => require('../netlify/functions/ai-ads-cron.js'),
   'app-data-branch-save': () => require('../netlify/functions/app-data-branch-save.js'),
   'app-data-load': () => require('../netlify/functions/app-data-load.js'),
   'app-data-save': () => require('../netlify/functions/app-data-save.js'),
@@ -36,8 +38,10 @@ module.exports = {
   'firma-kassa': () => require('../netlify/functions/firma-kassa.js'),
   'health': () => require('../netlify/functions/health.js'),
   'home-withdrawal-add': () => require('../netlify/functions/home-withdrawal-add.js'),
+  'loss-pin': () => require('../netlify/functions/loss-pin.js'),
   'migrate-branch-data': () => require('../netlify/functions/migrate-branch-data.js'),
   'notifications': () => require('../netlify/functions/notifications.js'),
+  'onec-data': () => require('../netlify/functions/onec-data.js'),
   'pw-reset': () => require('../netlify/functions/pw-reset.js'),
   'rbac-catalog': () => require('../netlify/functions/rbac-catalog.js'),
   'rbac-permission-toggle': () => require('../netlify/functions/rbac-permission-toggle.js'),
@@ -61,10 +65,13 @@ module.exports = {
   'supplier-advance': () => require('../netlify/functions/supplier-advance.js'),
   'supplier-payment-add': () => require('../netlify/functions/supplier-payment-add.js'),
   'telegram-announce': () => require('../netlify/functions/telegram-announce.js'),
+  'telegram-bot': () => require('../netlify/functions/telegram-bot.js'),
   'telegram-daily-report': () => require('../netlify/functions/telegram-daily-report.js'),
   'telegram-file': () => require('../netlify/functions/telegram-file.js'),
+  'telegram-query': () => require('../netlify/functions/telegram-query.js'),
   'telegram-report': () => require('../netlify/functions/telegram-report.js'),
   'telegram-test': () => require('../netlify/functions/telegram-test.js'),
   'tg-customer': () => require('../netlify/functions/tg-customer.js'),
+  'trial-reset': () => require('../netlify/functions/trial-reset.js'),
   'update-staff': () => require('../netlify/functions/update-staff.js'),
 };

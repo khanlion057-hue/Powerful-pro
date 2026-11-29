@@ -9,6 +9,10 @@
 //   list    { kind }                      — kind: dillerlar | kontragentlar | hamkorlar
 //   edit    { kind, ref, changes }        — changes: { nomi?, telefon?, manzil?, masul_shaxs?, izoh? }
 //   edits   {}                            — oxirgi 50 ta tahrir va holati
+//   status  {}                            — sinxronizatsiya holati: oxirgi ishga tushishlar, har obyekt soni va vaqti
+//   stock   { ombor }                     — bitta ombor (diller) dagi tovarlar qoldig'i va tannarxi
+//   sales   { from?, to? }                — 1C savdo hujjatlari (62-migratsiya), sukut — oxirgi 30 kun
+//   sale    { ref }                       — bitta savdo hujjatining qatorlari
 //
 // Xavfsizlik: avtorizatsiya (JWT) + RBAC: ko'rish — onec.view (yoki onec.edit), tahrir — onec.edit.
 // Qarz, qoldiq va summalar bu funksiya orqali HECH QACHON o'zgarmaydi — ular 1C hujjatlaridan hisoblanadi.
@@ -62,6 +66,60 @@ function validate(field, s) {
   return null;
 }
 
+// PostgREST bir so'rovda ko'pi bilan 1000 qator beradi — sahifama-sahifa yig'amiz
+async function fetchAll(build, max = 20000) {
+  const out = [];
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await build().range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+const isMissingTable = (e) => e && (String(e.code) === '42P01' || String(e.code) === 'PGRST205' || /does not exist|Could not find the table/i.test(String(e.message || '')));
+async function namesOf(admin, table, keyCol, keys, extra) {
+  const map = new Map();
+  const list = [...new Set(keys.filter(k => k && UUID_RE.test(k)))];
+  for (let i = 0; i < list.length; i += 200) {
+    let q = admin.from(table).select(`${keyCol}, name`).in(keyCol, list.slice(i, i + 200));
+    if (extra) q = extra(q);
+    const { data, error } = await q;
+    if (error) throw error;
+    for (const r of data || []) map.set(r[keyCol], r.name);
+  }
+  return map;
+}
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Sinx jurnalidagi statistikadan faqat sonlar (mahsulotlar bo'laklari jamlanadi)
+function compactStats(st) {
+  const out = {};
+  for (const [k, v] of Object.entries(st || {})) {
+    if (typeof v === 'number' || typeof v === 'string') { out[k] = v; continue; }
+    const parts = Array.isArray(v) ? v : [v];
+    if (!parts.every(x => x && typeof x === 'object')) continue;
+    const agg = {};
+    for (const x of parts) for (const f of ['keldi', 'qoshildi', 'yangilandi', 'qatorlar']) if (typeof x[f] === 'number') agg[f] = (agg[f] || 0) + x[f];
+    if (parts[0] && typeof parts[0].entity === 'string') agg.entity = parts[0].entity;
+    if (Object.keys(agg).length) out[k] = agg;
+  }
+  return out;
+}
+// Holat oynasi: har bir 1C obyekti — qayerda saqlanadi va qanday nomlanadi
+const STATUS_OBJECTS = [
+  ['Mahsulotlar', 'onec_products', null],
+  ['Ombor qoldiqlari', 'onec_balance', 'AccumulationRegister_ТоварларХаракатиРегистри'],
+  ['Kirim hujjatlari', 'onec_receipts', null],
+  ['Savdo hujjatlari', 'onec_sales', null],
+  ['Kontragentlar', 'onec_catalog', 'Catalog_Контрагентлар'],
+  ['Omborlar va dillerlar', 'onec_catalog', 'Catalog_Омборлар'],
+  ['Hamkorlar', 'onec_catalog', 'Catalog_Хамкорлар'],
+  ['Kassalar', 'onec_catalog', 'Catalog_Кассалар'],
+  ['Kontragentlar qarzi', 'onec_balance', 'AccumulationRegister_КонтрагентларХаракатиРегистри'],
+  ['Dillerlar hisobi', 'onec_balance', 'AccumulationRegister_ДиллерларХисоби'],
+  ["Yo'ldagi tovarlar", 'onec_balance', 'AccumulationRegister_ЙўлдагиТоварлар'],
+];
+
 async function pendingFor(admin, entity) {
   const { data, error } = await admin.from('onec_edit_queue')
     .select('id, ref_key, changes, status, error, created_at, staff_name')
@@ -79,7 +137,7 @@ exports.handler = async (event) => {
   const body = parseBody(event);
   if (!body || typeof body !== 'object') return json({ error: "Noto'g'ri so'rov formati" }, 400);
   const action = body.action;
-  if (!['summary', 'list', 'edit', 'edits'].includes(action)) return json({ error: "Noma'lum amal" }, 400);
+  if (!['summary', 'list', 'edit', 'edits', 'status', 'stock', 'sales', 'sale'].includes(action)) return json({ error: "Noma'lum amal" }, 400);
 
   let admin;
   try { admin = getAdminClient(); }
@@ -133,6 +191,80 @@ exports.handler = async (event) => {
         return o;
       });
       return json({ ok: true, kind: body.kind, rows: list, fields: Object.keys(K.fields), canEdit });
+    }
+
+    if (action === 'status') {
+      const objects = await Promise.all(STATUS_OBJECTS.map(async ([label, table, entity]) => {
+        let qc = admin.from(table).select('synced_at', { count: 'exact', head: true });
+        let ql = admin.from(table).select('synced_at').order('synced_at', { ascending: false }).limit(1);
+        if (entity) { qc = qc.eq('entity', entity); ql = ql.eq('entity', entity); }
+        const [{ count, error: e1 }, { data, error: e2 }] = await Promise.all([qc, ql]);
+        if (isMissingTable(e1) || isMissingTable(e2)) return { label, count: null, last: null, missing: true };
+        if (e1) throw e1;
+        if (e2) throw e2;
+        return { label, count: count || 0, last: (data && data[0] && data[0].synced_at) || null };
+      }));
+      const [{ data: logs, error: le }, { count: pend, error: pe }] = await Promise.all([
+        admin.from('onec_sync_log').select('id, started_at, finished_at, status, stats, error').order('id', { ascending: false }).limit(10),
+        admin.from('onec_edit_queue').select('id', { count: 'exact', head: true }).in('status', ['pending', 'sending']),
+      ]);
+      if (le) throw le;
+      if (pe) throw pe;
+      const runs = (logs || []).map(r => ({ id: Number(r.id), started: r.started_at, finished: r.finished_at, status: r.status,
+        error: r.error ? String(r.error).slice(0, 500) : null, stats: compactStats(r.stats) }));
+      const lastAt = objects.reduce((m, o) => (o.last && (!m || o.last > m) ? o.last : m), null);
+      return json({ ok: true, runs, objects, lastAt, pendingEdits: pend || 0, canEdit });
+    }
+
+    if (action === 'stock') {
+      const ombor = String(body.ombor || '');
+      if (!UUID_RE.test(ombor)) return json({ error: "Ombor tanlanmagan" }, 400);
+      const rows = await fetchAll(() => admin.from('onec_v_ombor_qoldiq')
+        .select('kod, tovar, qoldiq, tannarx_usd, birlik_tannarx_usd, tovar_key').eq('ombor_key', ombor).order('tovar', { ascending: true }));
+      return json({ ok: true, ombor, rows: rows.map(r => ({ kod: r.kod, tovar: r.tovar, qoldiq: num(r.qoldiq),
+        tannarx_usd: num(r.tannarx_usd), birlik_usd: r.birlik_tannarx_usd === null ? null : num(r.birlik_tannarx_usd), ref: r.tovar_key })) });
+    }
+
+    if (action === 'sales') {
+      const today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);   // Toshkent sanasi
+      const to = DAY_RE.test(String(body.to || '')) ? body.to : today;
+      const from = DAY_RE.test(String(body.from || '')) ? body.from : new Date(Date.parse(to) - 29 * 864e5).toISOString().slice(0, 10);
+      if (from > to) return json({ error: "Boshlanish sanasi tugash sanasidan keyin" }, 400);
+      if (Date.parse(to) - Date.parse(from) > 400 * 864e5) return json({ error: "Davr 400 kundan oshmasin" }, 400);
+      const end = new Date(Date.parse(to) + 864e5).toISOString().slice(0, 10);
+      let rows;
+      try {
+        rows = await fetchAll(() => admin.from('onec_sales')
+          .select('ref_key, doc_number, doc_date, posted, customer_key, warehouse_key, total, items_count')
+          .eq('deletion_mark', false).gte('doc_date', from + 'T00:00:00+05:00').lt('doc_date', end + 'T00:00:00+05:00')
+          .order('doc_date', { ascending: false }), 5000);
+      } catch (e) {
+        if (isMissingTable(e)) return json({ ok: true, missing: true, from, to, rows: [], canEdit });
+        throw e;
+      }
+      const [cust, wh] = await Promise.all([
+        namesOf(admin, 'onec_catalog', 'ref_key', rows.map(r => r.customer_key), q => q.eq('entity', 'Catalog_Контрагентлар')),
+        namesOf(admin, 'onec_catalog', 'ref_key', rows.map(r => r.warehouse_key), q => q.eq('entity', 'Catalog_Омборлар')),
+      ]);
+      const list = rows.map(r => ({ ref: r.ref_key, raqam: r.doc_number, sana: r.doc_date, otkazilgan: !!r.posted,
+        mijoz: cust.get(r.customer_key) || null, ombor: wh.get(r.warehouse_key) || null, summa: num(r.total), qatorlar: r.items_count || 0 }));
+      const posted = list.filter(r => r.otkazilgan);
+      const byCust = new Map();
+      for (const r of posted) { const k = r.mijoz || '—'; byCust.set(k, (byCust.get(k) || 0) + r.summa); }
+      const top = [...byCust.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nomi, summa]) => ({ nomi, summa: Math.round(summa * 100) / 100 }));
+      const jami = Math.round(posted.reduce((a, r) => a + r.summa, 0) * 100) / 100;
+      return json({ ok: true, from, to, rows: list, jami, soni: posted.length, top, canEdit });
+    }
+
+    if (action === 'sale') {
+      const ref = String(body.ref || '');
+      if (!UUID_RE.test(ref)) return json({ error: "Hujjat identifikatori noto'g'ri" }, 400);
+      const { data, error } = await admin.from('onec_sale_items').select('line_no, product_key, qty, price, amount')
+        .eq('sale_key', ref).order('line_no', { ascending: true }).limit(1000);
+      if (error) { if (isMissingTable(error)) return json({ ok: true, missing: true, items: [] }); throw error; }
+      const names = await namesOf(admin, 'onec_products', 'ref_key', (data || []).map(r => r.product_key));
+      return json({ ok: true, items: (data || []).map(r => ({ n: r.line_no, tovar: names.get(r.product_key) || null,
+        miqdor: num(r.qty), narx: num(r.price), summa: num(r.amount) })) });
     }
 
     if (action === 'edits') {

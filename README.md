@@ -27,6 +27,8 @@ portal), hamkorlar (investor/ta'sischi — har bir filialning o'zi) foydasi, sta
 | `docs/F4B-INVENTAR.md` | F4b: qarz/ombor yozish yo'llari → server amallari |
 | `docs/ARXITEKTURA-HAMKORLAR-B2B.md` | Investor-hamkorlar ≠ B2B savdo hamkorlari; kelajak `b2b_*` rejasi |
 | `supabase-migration-61-1c-sinx.sql` | 1C nusxasi (`onec_*`) — productionda 29-noyabrda qoʻllangan, qayta ishga tushirilmaydi (P161) |
+| `supabase-migration-62-1c-savdo.sql` | 1C savdo hujjatlari (`onec_sales`) — «1C maʼlumotlari → Savdo» oynasi uchun (P163) |
+| `js/onec.js`, `netlify/functions/onec-data.js`, `tools/1c-sync/` | «1C maʼlumotlari» boʻlimi (Sozlamalar, Asosiy ombor, Dillerlar, Savdo, Kontragentlar, Hamkorlar) va 1C ulangan kompyuterdagi sinx dasturi |
 | `tests/` | 164 ta avtomatik test (`npm test`); `tests/evidence/` — haqiqiy PostgreSQL 16 dalil skriptlari |
 
 ## Tez boshlash

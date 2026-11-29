@@ -12,12 +12,17 @@ const { makeMemSupabase } = require('./mem-supabase');
 const qi = (id) => '"' + String(id).replace(/"/g, '""') + '"';
 
 function pgQuery(pg, table) {
-  const st = { op: 'select', cols: '*', where: [], params: [], payload: null, onConflict: null, order: null, limit: null, offset: null, single: null };
+  const st = { op: 'select', count: false, head: false, cols: '*', where: [], params: [], payload: null, onConflict: null, order: null, limit: null, offset: null, single: null };
   const p = (v) => { st.params.push(v !== null && typeof v === 'object' ? JSON.stringify(v) : v); return '$' + st.params.length; };
   const run = async () => {
     try {
       const T = 'public.' + qi(table);
       let sql;
+      if (st.op === 'select' && st.count) {
+        // supabase-js: select(cols, { count: 'exact', head: true }) — faqat son (v25.10, 1C holat oynasi)
+        const r = await pg.query(`select count(*)::int as n from ${T}` + (st.where.length ? ' where ' + st.where.join(' and ') : ''), st.params);
+        return { data: st.head ? null : [], count: r.rows[0].n, error: null };
+      }
       if (st.op === 'select') {
         // PostgREST'dagi kabi: «nom:ustun->kalit» — JSON ichidagi qism (v25.9: kunlik hisobot faqat sozlamalarni o'qiydi)
         const col = (c) => { const m = /^(\w+):(\w+)->(\w+)$/.exec(c); return m ? `${qi(m[2])}->'${m[3]}' as ${qi(m[1])}` : qi(c); };
@@ -52,7 +57,7 @@ function pgQuery(pg, table) {
     }
   };
   const q = {
-    select(cols) { if (st.op === 'select' && cols) st.cols = cols; return q; },
+    select(cols, o) { if (st.op === 'select' && cols) st.cols = cols; if (o && o.count) { st.count = true; st.head = !!o.head; } return q; },
     eq(c, v) { st.where.push(`${qi(c)} = ${p(v)}`); return q; },
     neq(c, v) { st.where.push(`${qi(c)} is distinct from ${p(v)}`); return q; },   // v25.6.9: o'chirilgan partiyalarni o'qimaslik
     in(c, vs) {

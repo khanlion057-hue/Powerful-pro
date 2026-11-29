@@ -7,6 +7,11 @@
 (diller hisobi + ulardagi tovar tannarxi). Summalar 1C «Бош сахифа» hisoboti bilan sentigacha tekshirilgan.
 Ko'rinishlar: `onec_v_umumiy`, `onec_v_dillerlar`, `onec_v_kontragentlar`, `onec_v_hamkorlar`, `onec_v_ombor_qoldiq`.
 
+**Savdo (2026-12-05, 62-migratsiya):** 1C sotuv hujjatlari ham o'qiladi (qatorlari bilan) va POWERFUL'da
+«1C maʼlumotlari → Savdo» oynasida ko'rinadi. Hujjat nomi 1C dan avtomatik topiladi (masalan `Document_ТоварСотиш`);
+topilmasa — `.env` da `ONEC_SALE_ENTITY=` ga yozing (log'da 1C dagi hujjatlar ro'yxati chiqadi).
+Avval Supabase'da `supabase-migration-62-1c-savdo.sql` qo'llanadi.
+
 ## Kompyuterda o'rnatish (1C bilan bir tarmoqda — 5 daqiqa)
 1. Papkani oching (masalan `Документы\1c-sync`). `.env` allaqachon to'ldirilgan — hech narsa yozish shart emas.
 2. Python yo'q bo'lsa — python.org, o'rnatishda «Add Python to PATH».

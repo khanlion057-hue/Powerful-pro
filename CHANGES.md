@@ -1,3 +1,16 @@
+# POWERFUL GROUP — v25.10: «1C maʼlumotlari» — Sozlamalar, Asosiy ombor, Dillerlar, Savdo (62-migratsiya) (2026-12-05)
+- **Bo'lim asosiy branch'ga qo'shildi** (`claude/1c-bolimi` dan): `js/onec.js`, `onec-data` funksiyasi (jami 73), `tools/1c-sync/` (Windows .bat bilan). Ruxsat — `onec.view` / `onec.edit`
+  (hech bir rolga avtomatik berilmaydi; admin ko'radi).
+- **Yangi yorliqlar:** «Sozlamalar» — 1C bilan bog'lanish holati (oxirgi yangilanish, har obyekt soni va vaqti, oxirgi 10 sinx, kutilayotgan tahrirlar;
+  3 soatdan eski bo'lsa — ogohlantirish va nima qilish kerakligi; 1C login/paroli bu yerda ko'rinmaydi); «Asosiy ombor» — sukut «Асосий омбори»,
+  istalgan ombor/diller tanlanadi, tovar bo'yicha qidiruv, qoldiq va tannarx; «Dillerlar» — «Diller belgisi» filtri va «Tovarlari» tugmasi;
+  «Savdo» — 1C sotuv hujjatlari davr bo'yicha (bugun … 1 yil), jami faqat o'tkazilgan hujjatlar, mijoz va ombor nomi, bosilganda qatorlar.
+- **62-migratsiya (yangi, QO'LLANMAGAN):** `onec_sales`, `onec_sale_items`, `onec_ingest_sales(token, obyekt, yozuvlar)` — 1C GUID bo'yicha dublikatsiz,
+  o'zgargan hujjat qatorlari qayta yoziladi; faqat server o'qiydi. Qo'llanmaguncha «Savdo» oynasi nima qilish kerakligini ko'rsatadi (xato emas). P163.
+- **Sinx skripti:** savdo bosqichi (hujjat nomi 1C dan avtomatik topiladi yoki `ONEC_SALE_ENTITY`; maydonlar konfiguratsiyaga qarab o'giriladi;
+  oxirgi sinxdan 30 kun orqaga). `tests/test_sync.py` kengaytirildi.
+- **Production holati (faqat o'qib tekshirildi):** 1C ma'lumoti 29-noyabrda bir marta yuklangan, keyin sinx ishlamagan — «Sozlamalar» shuni ko'rsatadi.
+
 # POWERFUL GROUP — v25.10: 1C sxemasi repoda (61-migratsiya — productionda allaqachon), kunlik hisobot tezligi (2026-12-04)
 - **1C (0-bosqich, bazaga tegilmagan):** zid `supabase-migration-61-1c-sinxron.sql`, `integratsiya/1c-sinxron/` va eski P161 olib tashlandi (production
   sxemasiga mos emas edi). Productionda 29-noyabrda qo'llangan 1C sxemasi `claude/1c-bolimi` dan `supabase-migration-61-1c-sinx.sql` sifatida olindi —

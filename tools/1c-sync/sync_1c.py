@@ -64,6 +64,10 @@ class Config:
         self.products_entity = e("ONEC_PRODUCTS_ENTITY", "Catalog_Товарлар")
         self.stock_entity = e("ONEC_STOCK_ENTITY", "AccumulationRegister_ТоварларХаракатиРегистри")
         self.receipt_entity = e("ONEC_RECEIPT_ENTITY", "Document_ТоварКирим")
+        # Savdo (sotuv) hujjati. Bo'sh bo'lsa — 1C dagi hujjatlar ro'yxatidan avtomatik topiladi (SALE_CANDIDATES).
+        self.sale_entity = e("ONEC_SALE_ENTITY", "")
+        self.sales_since = e("SALES_SINCE", "")
+        self.sales_overlap_days = int(e("SALES_OVERLAP_DAYS", "30"))
         self.receipts_since = e("RECEIPTS_SINCE", "")
         self.receipts_overlap_days = int(e("RECEIPTS_OVERLAP_DAYS", "30"))
         self.sb_url = (e("POWERFUL_API_URL") or "").rstrip("/")
@@ -172,6 +176,48 @@ CATALOGS = ["Catalog_Контрагентлар", "Catalog_Хамкорлар", 
             "Catalog_Харажатлар", "Catalog_Комиссия"]
 BALANCES = ["AccumulationRegister_ДиллерларХисоби", "AccumulationRegister_КонтрагентларХаракатиРегистри",
             "AccumulationRegister_ЙўлдагиТоварлар"]
+
+
+# Savdo hujjati: "Savdo dasturi" konfiguratsiyasidagi ehtimoliy nomlar (birinchi topilgani olinadi).
+SALE_CANDIDATES = ["Document_ТоварСотиш", "Document_Сотиш", "Document_ТоварСотуви", "Document_Сотув", "Document_Савдо",
+                   "Document_ТоварЧиким", "Document_ТоварЧиқим", "Document_Чиким", "Document_РеализацияТоваровУслуг"]
+SALE_HINTS = ("Сотиш", "Сотув", "Савдо", "Чиким", "Чиқим", "Реализац")
+SALE_FIELDS = {
+    "customer_key": ("Контрагент_Key", "Харидор_Key", "Мижоз_Key", "Диллер_Key"),
+    "warehouse_key": ("Омбор_Key", "Склад_Key"),
+    "total": ("ЖамиСумма", "СуммаДокумента", "Суммаси", "СуммаВалюта", "Сумма"),
+    "lines": ("Рўйхат", "Товарлар", "Товары"),
+    "product_key": ("ТоварНоми_Key", "Товар_Key", "Номенклатура_Key"),
+    "qty": ("Микдори", "Количество"),
+    "price": ("Нархи", "Цена"),
+    "amount": ("Суммаси", "Сумма"),
+}
+
+
+def _first(r: dict, keys: tuple):
+    for k in keys:
+        v = r.get(k)
+        if v not in (None, "", "00000000-0000-0000-0000-000000000000"):
+            return v
+    return None
+
+
+def sale_row(d: dict) -> dict:
+    """1C sotuv hujjatini onec_ingest_sales kutgan oddiy ko'rinishga o'giradi (maydon nomlari konfiguratsiyaga qarab)."""
+    lines = _first(d, SALE_FIELDS["lines"])
+    lines = lines if isinstance(lines, list) else []
+    items = []
+    for i, ln in enumerate(lines, 1):
+        items.append({"line": int(ln.get("LineNumber") or i), "product_key": _first(ln, SALE_FIELDS["product_key"]),
+                      "qty": _first(ln, SALE_FIELDS["qty"]), "price": _first(ln, SALE_FIELDS["price"]),
+                      "amount": _first(ln, SALE_FIELDS["amount"])})
+    total = _first(d, SALE_FIELDS["total"])
+    if total is None and items:
+        total = round(sum(float(x["amount"] or 0) for x in items), 2)
+    return {"ref_key": d.get("Ref_Key"), "number": d.get("Number"), "date": d.get("Date"),
+            "posted": bool(d.get("Posted")), "deleted": bool(d.get("DeletionMark")),
+            "customer_key": _first(d, SALE_FIELDS["customer_key"]), "warehouse_key": _first(d, SALE_FIELDS["warehouse_key"]),
+            "total": total, "items": items}
 
 
 class Powerful:
@@ -325,6 +371,51 @@ def sync_extra(o: OneC, p: Powerful, cfg: Config) -> dict:
     return st
 
 
+def find_sale_entity(o: OneC, cfg: Config) -> str:
+    if cfg.sale_entity:
+        return cfg.sale_entity
+    names = [v.get("name") or v.get("url") or "" for v in o.get("")]
+    docs = [n for n in names if n.startswith("Document_") and "_" not in n[len("Document_"):]]
+    for c in SALE_CANDIDATES:
+        if c in docs:
+            return c
+    hits = [n for n in docs if any(h in n for h in SALE_HINTS)]
+    if len(hits) == 1:
+        return hits[0]
+    raise RuntimeError("Savdo hujjati topilmadi. .env da ONEC_SALE_ENTITY ni yozing. 1C dagi hujjatlar: "
+                       + (", ".join(docs[:40]) or "yo'q (OData'da hujjatlar yoqilmagan)"))
+
+
+def sync_sales(o: OneC, p: Powerful, cfg: Config, since: datetime) -> dict:
+    entity = find_sale_entity(o, cfg)
+    flt = f"Date ge datetime'{since.strftime('%Y-%m-%dT%H:%M:%S')}'"
+    docs = o.all(entity, 100, flt)
+    rows = [sale_row(d) for d in docs if d.get("Ref_Key")]
+    st = {"entity": entity, "keldi": 0, "qoshildi": 0, "yangilandi": 0, "qatorlar": 0, "davr_boshi": since.strftime("%Y-%m-%d")}
+    for i in range(0, len(rows), 200):
+        if p.dry:
+            st["keldi"] += len(rows[i:i + 200])
+            continue
+        try:
+            res = p.rpc("onec_ingest_sales", {"p_entity": entity, "p_rows": rows[i:i + 200]}) or {}
+        except RuntimeError as ex:
+            if "onec_ingest_sales" in str(ex) and ("404" in str(ex) or "PGRST202" in str(ex)):
+                raise RuntimeError("Supabase'da 62-migratsiya (1C savdo) hali qo'llanmagan") from ex
+            raise
+        for k in ("keldi", "qoshildi", "yangilandi", "qatorlar"):
+            st[k] += int(res.get(k) or 0)
+    log.info("Savdo (%s, %s dan): %s", entity, since.strftime("%Y-%m-%d"), st)
+    return st
+
+
+def sales_since(cfg: Config, state: dict, args) -> datetime:
+    if args.since:
+        return datetime.strptime(args.since, "%Y-%m-%d")
+    if args.full or not state.get("last_sales_sync"):
+        return datetime.strptime(cfg.sales_since, "%Y-%m-%d") if cfg.sales_since else datetime(2000, 1, 1)
+    return datetime.fromisoformat(state["last_sales_sync"]) - timedelta(days=cfg.sales_overlap_days)
+
+
 def sync_receipts(o: OneC, p: Powerful, cfg: Config, since: datetime) -> dict:
     flt = f"Date ge datetime'{since.strftime('%Y-%m-%dT%H:%M:%S')}'"
     rows = o.all(cfg.receipt_entity, 100, flt)
@@ -360,11 +451,15 @@ def run_once(cfg: Config, args) -> int:
                      ("mahsulotlar", lambda: sync_products(o, p, cfg)),
                      ("qoldiqlar", lambda: sync_stock(o, p, cfg)),
                      ("hamkorlar_qarzlar", lambda: sync_extra(o, p, cfg)),
-                     ("kirimlar", lambda: sync_receipts(o, p, cfg, receipts_since(cfg, state, args)))]:
+                     ("kirimlar", lambda: sync_receipts(o, p, cfg, receipts_since(cfg, state, args))),
+                     ("savdo", lambda: sync_sales(o, p, cfg, sales_since(cfg, state, args)))]:
         try:
+            run_at = datetime.now().isoformat(timespec="seconds")
             stats[name] = fn()
             if name == "kirimlar" and not args.dry_run:
-                state["last_receipts_sync"] = datetime.now().isoformat(timespec="seconds")
+                state["last_receipts_sync"] = run_at
+            if name == "savdo" and not args.dry_run:
+                state["last_sales_sync"] = run_at
         except Exception as ex:
             errors.append(f"{name}: {ex}")
             log.error("%s bosqichida xato: %s", name, ex)

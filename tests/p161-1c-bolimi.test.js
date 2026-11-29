@@ -204,7 +204,7 @@ async function testUi() {
       await page.addScriptTag({ path: path.join(ROOT, 'js', 'onec.js') });
       await page.evaluate(() => {
         document.body.insertAdjacentHTML('beforeend', '<div id="modal-ov"></div><div id="pg-onec" class="page-section active"></div>');
-        S.page = 'onec'; pgOnec();
+        S.page = 'onec'; OC.tab = 'kontragentlar'; pgOnec();
       });
       await page.waitForFunction(() => OC.data.kontragentlar && OC.sum && document.querySelectorAll('#oc-body .fw-pc').length > 0, null, { timeout: 8000 })
         .catch(async (e) => { const d = await page.evaluate(() => ({ oc: JSON.stringify({ err: OC.err, sum: OC.sum, n: (OC.data.kontragentlar||[]).length }), html: document.getElementById('pg-onec').innerHTML.slice(0, 500) })); throw new Error(e.message + ' | ' + JSON.stringify(d) + ' | seen=' + seen.join(',') + ' | ' + consoleErrors.join(';')); });

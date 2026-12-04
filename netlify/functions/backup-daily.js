@@ -7,7 +7,7 @@ const { isScheduledEvent, claimHourlyAttempt, alreadyDone } = require('./_lib/sc
 const { _isMissingRelation } = require('./_lib/cashAuthority');
 const { claimIdempotent, completeIdempotent, releaseIdempotent } = require('./_lib/idempotency');
 const { tashkentNow } = require('./_lib/dailyReport');
-const { TOKEN_RE, CHAT_RE } = require('./_lib/dailyReportRun');
+const { TOKEN_RE, CHAT_RE, readSettings } = require('./_lib/dailyReportRun');
 const { buildBackup, backupFile, tgSendDocument } = require('./_lib/backupBuild');
 
 const hourOf = (st) => { const h = parseInt(st.tgBackupHour, 10); return h >= 0 && h <= 23 ? h : 23; };
@@ -19,8 +19,7 @@ exports.handler = async (event) => {
   try { admin = getAdminClient(); } catch (e) { return serverError(e, 'backup-daily', 'Server sozlanmagan'); }
   const now = tashkentNow();
   try {
-    const { data: row } = await admin.from('app_data').select('data').eq('id', 'main').maybeSingle();
-    const st = (row && row.data && row.data.settings) || {};
+    const st = await readSettings(admin);   // v25.9: faqat sozlamalar (o'chiq bo'lsa butun ERP JSON'i yuklanmaydi)
     if (!st.tgBackupDaily) return json({ ok: true, skipped: 'off' }, 200);
     if (now.hour < hourOf(st)) return json({ ok: true, skipped: 'early' }, 200);
     if (!TOKEN_RE.test(String(st.tgBotToken || '')) || !CHAT_RE.test(String(st.tgBackupChat || ''))) return json({ ok: true, skipped: 'no-bot' }, 200);

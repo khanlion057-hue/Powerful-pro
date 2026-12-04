@@ -8,7 +8,7 @@ const { isScheduledEvent, claimHourlyAttempt, alreadyDone } = require('./_lib/sc
 const { _isMissingRelation } = require('./_lib/cashAuthority');
 const { claimIdempotent, completeIdempotent, releaseIdempotent } = require('./_lib/idempotency');
 const { buildDailyReport, tashkentNow } = require('./_lib/dailyReport');
-const { TOKEN_RE, CHAT_RE, hourOf, loadAll, dealerPayToday, dealerOverview, tgSend } = require('./_lib/dailyReportRun');
+const { TOKEN_RE, CHAT_RE, hourOf, readSettings, loadAllOnce, dealerPayToday, dealerOverview, tgSend } = require('./_lib/dailyReportRun');
 const { evtOn, chatsFor, dueList, dueByBranch, remindText, monthDealerReports, mapChat, brandOf } = require('./_lib/tgEvents');
 const tc = require('./_lib/tgCustomers');
 const ops = require('./_lib/opsGuard');
@@ -27,34 +27,40 @@ async function onceSend(admin, scope, key, token, chat, texts) {
     return 'sent';
   } catch (e) { await releaseIdempotent(admin, claim); console.error('[' + scope + ']', e.message); return 'error'; }
 }
-async function runEvents(admin, st, now) {
+// v25.9: kun belgisi — shu kungi bosqich xatosiz tugagan bo'lsa keyingi soatlarda ma'lumot umuman yuklanmaydi
+const dayDone = (admin, scope, date) => alreadyDone(admin, scope, date).catch(() => false);
+async function markDay(admin, scope, date) { const c = await claimIdempotent(admin, date, scope); if (c.claimed) await completeIdempotent(admin, c, { at: new Date().toISOString() }); }
+async function runEvents(admin, st, now, load) {
   if (!TOKEN_RE.test(String(st.tgBotToken || ''))) return;
   const tok = st.tgBotToken;
-  let all = null; const data = async () => (all = all || (await loadAll(admin)).data);
+  const data = async () => (await load()).data;
   const ownBranch = (k) => mapChat(st.tgBranchChats, k);
   // Botda «Start» bosgan mijozlarni bog'lash (har soatda)
   if (evtOn(st, 'customer')) {
     try { await tc.sweep(admin, tok, brandOf(st), async (f, id) => ((((await data()).branchStore || {})[f] || {}).customers || []).find((c) => c && Number(c.id) === Number(id))?.name); }
     catch (e) { console.warn('[tg-customer-sweep]', e && e.message); }
   }
-  if (now.hour >= remindHourOf(st) && evtOn(st, 'remind')) {
+  if (now.hour >= remindHourOf(st) && evtOn(st, 'remind') && !(await dayDone(admin, 'tg-remind-pass', now.date))) {
     const list = dueList(await data(), now.date);
     if (list.length) {
-      const sentTo = new Set();
-      for (const c of chatsFor(st, 'remind', { own: false })) { sentTo.add(c); await onceSend(admin, 'tg-remind', now.date, tok, c, [remindText(st, list, now.date)]); }
+      const sentTo = new Set(), res = [];
+      for (const c of chatsFor(st, 'remind', { own: false })) { sentTo.add(c); res.push(await onceSend(admin, 'tg-remind', now.date, tok, c, [remindText(st, list, now.date)])); }
       for (const [k, part] of Object.entries(dueByBranch(list))) {
         const c = ownBranch(k); if (!c || sentTo.has(c)) continue;
-        await onceSend(admin, 'tg-remind', now.date, tok, c, [remindText(st, part, now.date)]);
+        res.push(await onceSend(admin, 'tg-remind', now.date, tok, c, [remindText(st, part, now.date)]));
       }
       // Mijozning o'ziga — faqat o'z qarzi (botga ulangan bo'lsa), kuniga bir marta
       if (evtOn(st, 'customer')) {
         const { links } = await tc.loadLinks(admin);
         for (const x of list) {
           const l = links[tc.key(x.filial, x.custId)]; if (!l) continue;
-          await onceSend(admin, 'tg-cust-remind', now.date + ':' + x.filial + ':' + x.custId, tok, String(l.chatId),
-            [tc.custRemindText({ brand: brandOf(st), custName: x.name, debtUzs: x.debt, due: x.due, today: now.date })]);
+          res.push(await onceSend(admin, 'tg-cust-remind', now.date + ':' + x.filial + ':' + x.custId, tok, String(l.chatId),
+            [tc.custRemindText({ brand: brandOf(st), custName: x.name, debtUzs: x.debt, due: x.due, today: now.date })]));
         }
       }
+      // hammasi yuborildi (yoki avval yuborilgan) — bugun qayta yuklanmaydi; xato bo'lsa — keyingi soatda qayta urinadi.
+      // Ro'yxat bo'sh bo'lsa belgi qo'yilmaydi: kun ichida yangi muddat qo'shilsa ham eslatma ketadi (avvalgidek).
+      if (!res.includes('error')) await markDay(admin, 'tg-remind-pass', now.date);
     }
   }
   if (now.hour >= remindHourOf(st) && now.date.slice(8, 10) === '01' && evtOn(st, 'month') && evtOn(st, 'dealer')) {
@@ -82,12 +88,17 @@ async function runEvents(admin, st, now) {
   }
   // Filial guruhlariga kunlik hisobot — faqat o'z filiali bo'limi (Bosh kassa va dillerlar — faqat egasining hisobotida)
   if (st.tgDaily && now.hour >= hourOf(st) && st.tgBranchChats && typeof st.tgBranchChats === 'object') {
+    // v25.9: sozlangan filial guruhlarining hammasiga bugun yuborilgan bo'lsa — ma'lumot yuklanmaydi
+    const targets = Object.keys(st.tgBranchChats).map((k) => [k, ownBranch(k)]).filter(([, c]) => c && c !== String(st.tgChatId));
+    const done = await Promise.all(targets.map(([k, c]) => dayDone(admin, 'tg-daily-branch', now.date + ':' + k + ':' + c)));
+    if (targets.length && done.every(Boolean)) return;
     const d = await data();
-    for (const k of Object.keys(d.branchStore || {})) {
-      const c = ownBranch(k); if (!c || c === String(st.tgChatId)) continue;
+    // har filial — o'z guruhiga, bir-birini kutmasdan (parallel); bitta guruh ichida xabarlar tartibi saqlanadi
+    await Promise.all(Object.keys(d.branchStore || {}).map(async (k) => {
+      const c = ownBranch(k); if (!c || c === String(st.tgChatId)) return;
       const msgs = buildDailyReport({ ...d, branchStore: { [k]: d.branchStore[k] } }, now.date, {});
       await onceSend(admin, 'tg-daily-branch', now.date + ':' + k, tok, c, msgs);
-    }
+    }));
   }
 }
 
@@ -99,9 +110,10 @@ exports.handler = async (event) => {
   const now = tashkentNow();
   try {
     // ── Jadval: vaqti kelgan bo'lsa — kuniga bir marta ──
-    const { data: row } = await admin.from('app_data').select('data').eq('id', 'main').maybeSingle();
-    const st = (row && row.data && row.data.settings) || {};
-    try { await runEvents(admin, st, now); } catch (e) { if (!_isMissingRelation(e)) console.error('[telegram-events]', e && e.message); }
+    // v25.9: faqat sozlamalar (butun ERP JSON'i emas) — ko'p soatlarda boshqa hech narsa kerak emas
+    const st = await readSettings(admin);
+    const load = loadAllOnce(admin);
+    try { await runEvents(admin, st, now, load); } catch (e) { if (!_isMissingRelation(e)) console.error('[telegram-events]', e && e.message); }
     // v25.2 (48): Telegram navbatidagi (vaqtincha yuborilmagan) xabarlar + eski jurnal yozuvlarini tozalash
     if (ops.opsOn()) {
       try { const f = await ops.flushOutbox(admin, st.tgBotToken); if (f.sent || f.failed || f.retry) console.log('[tg-outbox]', JSON.stringify(f)); }
@@ -116,9 +128,9 @@ exports.handler = async (event) => {
     const claim = await claimIdempotent(admin, `${now.date}:${String(st.tgChatId)}`, 'tg-daily-report');
     if (!claim.claimed) return json({ ok: true, skipped: claim.isDuplicate ? 'sent' : claim.inProgress ? 'busy' : 'claim' }, 200);
     try {
-      const { data, extra } = await loadAll(admin);
-      extra.dealerPay = await dealerPayToday(admin, now.date);
-      extra.dealers = await dealerOverview(admin, now.date).catch(() => null);   // v25.6: qarz + bugungi to'lov + ombor
+      const [{ data, extra: ex0 }, dealerPay, dealers] = await Promise.all([load(),   // v25.9: parallel
+        dealerPayToday(admin, now.date), dealerOverview(admin, now.date).catch(() => null)]);   // v25.6: qarz + bugungi to'lov + ombor
+      const extra = { ...ex0, dealerPay, dealers };
       const msgs = buildDailyReport(data, now.date, extra);
       for (const m of msgs) {
         const r = await tgSend(st.tgBotToken, st.tgChatId, m);

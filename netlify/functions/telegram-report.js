@@ -17,9 +17,9 @@ exports.handler = async (event) => {
   if (!auth.ok) return auth.response;
   try {
     const now = tashkentNow();
-    const { data, extra } = await loadAll(admin);
-    extra.dealerPay = await dealerPayToday(admin, now.date);
-    extra.dealers = await dealerOverview(admin, now.date).catch(() => null);   // v25.6: qarz + bugungi to'lov + ombor
+    const [{ data, extra: ex0 }, dealerPay, dealers] = await Promise.all([loadAll(admin),   // v25.9: parallel
+      dealerPayToday(admin, now.date), dealerOverview(admin, now.date).catch(() => null)]);   // v25.6: qarz + bugungi to'lov + ombor
+    const extra = { ...ex0, dealerPay, dealers };
     const msgs = buildDailyReport(data, now.date, extra);
     if (body.action === 'preview') return json({ ok: true, date: now.date, messages: msgs }, 200);
     const st = data.settings || {};

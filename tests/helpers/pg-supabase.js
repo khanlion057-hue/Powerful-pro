@@ -19,7 +19,9 @@ function pgQuery(pg, table) {
       const T = 'public.' + qi(table);
       let sql;
       if (st.op === 'select') {
-        const cols = st.cols === '*' ? '*' : st.cols.split(',').map(c => qi(c.trim())).join(', ');
+        // PostgREST'dagi kabi: «nom:ustun->kalit» — JSON ichidagi qism (v25.9: kunlik hisobot faqat sozlamalarni o'qiydi)
+        const col = (c) => { const m = /^(\w+):(\w+)->(\w+)$/.exec(c); return m ? `${qi(m[2])}->'${m[3]}' as ${qi(m[1])}` : qi(c); };
+        const cols = st.cols === '*' ? '*' : st.cols.split(',').map(c => col(c.trim())).join(', ');
         sql = `select ${cols} from ${T}` + (st.where.length ? ' where ' + st.where.join(' and ') : '')
           + (st.order ? ` order by ${qi(st.order.col)} ${st.order.asc ? 'asc' : 'desc'}` : '')
           + (st.limit != null ? ` limit ${st.limit}` : '') + (st.offset != null ? ` offset ${st.offset}` : '');

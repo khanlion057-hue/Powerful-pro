@@ -26,7 +26,7 @@ portal), hamkorlar (investor/ta'sischi — har bir filialning o'zi) foydasi, sta
 | `supabase-migration-25-verify.sql` | 24/25/26/27 dan keyingi FAQAT O'QIYDIGAN tekshiruv |
 | `docs/F4B-INVENTAR.md` | F4b: qarz/ombor yozish yo'llari → server amallari |
 | `docs/ARXITEKTURA-HAMKORLAR-B2B.md` | Investor-hamkorlar ≠ B2B savdo hamkorlari; kelajak `b2b_*` rejasi |
-| `integratsiya/1c-sinxron/` | 1C (OData) → `onec_*` jadvallar sinxronizatsiya skripti (Python; 61-migratsiya, ixtiyoriy) |
+| `supabase-migration-61-1c-sinx.sql` | 1C nusxasi (`onec_*`) — productionda 29-noyabrda qoʻllangan, qayta ishga tushirilmaydi (P161) |
 | `tests/` | 164 ta avtomatik test (`npm test`); `tests/evidence/` — haqiqiy PostgreSQL 16 dalil skriptlari |
 
 ## Tez boshlash

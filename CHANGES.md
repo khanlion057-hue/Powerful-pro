@@ -1,9 +1,11 @@
-# POWERFUL GROUP — v25.9: 1C sinxronizatsiya (61-migratsiya, ixtiyoriy) (2026-11-30)
-- **`integratsiya/1c-sinxron/sync_1c.py` (yangi):** 1C OData'dan mahsulotlar, omborlar, ombor qoldiqlari va kirim hujjatlarini (sana, qatorlar) o'qib,
-  `onec_*` jadvallarga yozadi. 1C GUID bo'yicha upsert — dublikat yo'q, o'zgarmagan yozuvga tegilmaydi; kirimlar — oxirgi sinxronizatsiyadan beri;
-  natija konsol va `logs/sync.log` da. `--check`, `--dry-run`, `--loop`, `--full`, `--only`.
-- **61-migratsiya (yangi, QO'LLANMAGAN):** `onec_products`, `onec_warehouses`, `onec_stock`, `onec_receipts`, `onec_receipt_items` — faqat server (RLS, brauzer
-  ko'rmaydi). POWERFUL hisobiga (app_data, batches, stock_ledger, qarz/kassa) tegmaydi. schema.sql ga kiritilmagan. P161.
+# POWERFUL GROUP — v25.9: 1C sxemasi repoda (61-migratsiya — productionda allaqachon), kunlik hisobot tezligi (2026-12-04)
+- **1C (0-bosqich, bazaga tegilmagan):** zid `supabase-migration-61-1c-sinxron.sql`, `integratsiya/1c-sinxron/` va eski P161 olib tashlandi (production
+  sxemasiga mos emas edi). Productionda 29-noyabrda qo'llangan 1C sxemasi `claude/1c-bolimi` dan `supabase-migration-61-1c-sinx.sql` sifatida olindi —
+  QAYTA ISHGA TUSHIRILMAYDI. Ustunma-ustun solishtiruv (faqat o'qish, 196 obyekt): ustun, cheklov, indeks, RLS, view, ruxsatlar — bir xil;
+  `onec_ingest_ext` — faqat bitta izoh qatori farq. P161 (yangi) — fayl productiondagi sxema barmoq izi bilan bir xilligini tekshiradi.
+- **Kunlik hisobot tezligi:** `telegram-daily-report` productionda 3–14 s ishlardi (10 s chegara). Endi sozlama — faqat `settings` qismi; ERP ma'lumoti
+  bitta ishga tushishda bir marta; `loadAll` va diller so'rovlari parallel; eslatma va filial hisoboti bugun yuborilgan bo'lsa — ma'lumot yuklanmaydi.
+  Modelda (so'rov 120 ms): hisobot soati 4,1 s → 1,9 s (66 → 44 so'rov). `backup-daily` (o'chiq) — butun ERP JSON'i emas, bitta yengil so'rov. P162.
 
 # POWERFUL GROUP — v25.9: kirim — o'z kursi, avtomatik ustama, to'liq Telegram xabari (60-migratsiya) (2026-11-28)
 - **Kirimda avtomatik ustama** (Sozlamalar → «Kirimda avtomatik ustama», sukut 25% / 15%): faqat yangi mahsulotlarga (Excel va qo'lda); mavjudlari o'zgarmaydi. P153.

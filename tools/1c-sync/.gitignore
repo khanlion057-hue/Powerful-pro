@@ -1,0 +1,5 @@
+.env
+logs/
+sync_state.json
+sync_state.lock
+__pycache__/

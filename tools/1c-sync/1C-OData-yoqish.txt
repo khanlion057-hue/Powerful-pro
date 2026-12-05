@@ -1,0 +1,40 @@
+BAJARILDI (2026-11-29): OData yoqildi — Товарлар, Омборлар, Контрагентлар, ТоварКирим, ТоварларХаракатиРегистри.
+Qayta qilish kerak bo'lsa: Документы\ODataYoqish.epf faylini 1C'da Файл → Открыть orqali oching.
+
+1C'DA ODATA'NI YOQISH (bir marta, 1C dasturchisi uchun, ~5 daqiqa)
+==================================================================
+
+Holat (2026-11-29 da tekshirildi):
+  • http://1C-SERVER:PORT/BAZA-NOMI/odata/standard.odata/ — ishlayapti, login to'g'ri;
+  • lekin "Стандартный интерфейс OData" tarkibi BO'SH — birorta ham obyekt ulanmagan.
+  "Savdo dasturi" konfiguratsiyasida buni yoqadigan oyna yo'q, shuning uchun quyidagi kod bilan qilinadi.
+
+Usul: Конфигуратор → Файл → Новый → Внешняя обработка.
+Forma qo'shing, unga "ВключитьOData" nomli buyruq va tugma qo'ying, forma moduliga quyidagini yozing:
+
+&НаКлиенте
+Процедура ВключитьOData(Команда)
+	ВключитьODataНаСервере();
+	Сообщить("OData yoqildi");
+КонецПроцедуры
+
+&НаСервере
+Процедура ВключитьODataНаСервере()
+	Состав = Новый Массив;
+	Состав.Добавить(Метаданные.Справочники.Товарлар);
+	Состав.Добавить(Метаданные.Справочники.Омборлар);
+	Состав.Добавить(Метаданные.Справочники.Контрагентлар);
+	Состав.Добавить(Метаданные.Документы.ТоварКирим);
+	Состав.Добавить(Метаданные.РегистрыНакопления.ТоварларХаракатиРегистри);
+	УстановитьСоставСтандартногоИнтерфейсаOData(Состав);
+КонецПроцедуры
+
+Saqlang (masalan OData.epf), 1C:Предприятие'ga ADMINISTRATOR huquqli foydalanuvchi bilan kiring,
+Файл → Открыть → OData.epf → "ВключитьOData" tugmasini bosing.
+
+Tekshirish: brauzerda
+  http://1C-SERVER:PORT/BAZA-NOMI/odata/standard.odata/?$format=json
+ochilganda "value" ro'yxatida Catalog_Товарлар, Document_ТоварКирим va
+AccumulationRegister_ТоварларХаракатиРегистри ko'rinishi kerak.
+
+Eslatma: sinxronizatsiya skripti 1C'dan faqat O'QIYDI, 1C'ga hech narsa yozmaydi.
